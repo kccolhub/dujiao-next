@@ -52,6 +52,7 @@ import (
 	sitemapbrand "github.com/dujiao-next/internal/modules/sitemap/infrastructure/settingsbrand"
 	sitemaptransport "github.com/dujiao-next/internal/modules/sitemap/transport/http"
 	telegramchanneltransport "github.com/dujiao-next/internal/modules/telegram/channelbot/transport/http"
+	uploadcontract "github.com/dujiao-next/internal/modules/upload/contract"
 	"github.com/dujiao-next/internal/web"
 
 	"github.com/gin-gonic/gin"
@@ -257,11 +258,16 @@ func SetupRouter(cfg *config.Config, c *container.Container) *gin.Engine {
 	// 所有上传文件一律禁止脚本：即使上传校验被绕过（如 telegram 场景不限扩展名、上游图片），
 	// 直接打开 /uploads/x.html 也不会在站点源下执行脚本；<img src> 引用不受影响。
 	// SVG 额外强制下载。
+	webDAVUploads := c.WebDAVUploads
 	r.Group("/uploads", func(c *gin.Context) {
 		c.Header("Content-Security-Policy", "sandbox; script-src 'none'")
 		c.Header("X-Content-Type-Options", "nosniff")
 		if strings.EqualFold(path.Ext(c.Request.URL.Path), ".svg") {
 			c.Header("Content-Disposition", "attachment")
+		}
+		if webDAVUploads != nil && strings.HasPrefix(c.Request.URL.Path, uploadcontract.WebDAVURLPrefix) {
+			c.Abort()
+			webDAVUploads.ServeHTTP(c.Writer, c.Request)
 		}
 	}).Static("/", "./uploads")
 

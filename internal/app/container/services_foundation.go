@@ -28,6 +28,7 @@ import (
 	settingsmessaging "github.com/dujiao-next/internal/modules/settings/schema/messaging"
 	settingssecurity "github.com/dujiao-next/internal/modules/settings/schema/security"
 	uploadapp "github.com/dujiao-next/internal/modules/upload/application"
+	uploadcontract "github.com/dujiao-next/internal/modules/upload/contract"
 	uploadlocal "github.com/dujiao-next/internal/modules/upload/infrastructure/localstore"
 	"github.com/dujiao-next/internal/platform/database/gormdb"
 )
@@ -118,13 +119,17 @@ func (c *Container) initIdentityAndCatalogServices() {
 	c.UserAuthService.SetEmailBrandResolver(c.EmailBrandResolver)
 	c.InviteCodeService = invitecodeapp.NewService(invitecodestore.New(gormdb.DB))
 	c.UserAuthService.SetInviteCodeChecker(c.InviteCodeService)
+	var uploadStore uploadcontract.Store = uploadlocal.New("uploads")
+	if c.WebDAVUploads != nil {
+		uploadStore = c.WebDAVUploads
+	}
 	c.UploadService = uploadapp.NewService(uploadapp.Policy{
 		MaxSize:           c.Config.Upload.MaxSize,
 		AllowedTypes:      c.Config.Upload.AllowedTypes,
 		AllowedExtensions: c.Config.Upload.AllowedExtensions,
 		MaxWidth:          c.Config.Upload.MaxWidth,
 		MaxHeight:         c.Config.Upload.MaxHeight,
-	}, uploadlocal.New("uploads"))
+	}, uploadStore)
 	c.AffiliateService = affiliateapp.NewService(c.AffiliateRepo, c.UserStore, c.OrderStore, c.ProductRepo, c.ProductSKURepo, c.SettingService)
 	productServices := catalogproductbootstrap.New(catalogproductbootstrap.Dependencies{
 		Products:          c.ProductRepo,

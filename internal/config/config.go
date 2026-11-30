@@ -217,11 +217,18 @@ type CaptchaTurnstileConfig struct {
 
 // UploadConfig 文件上传配置
 type UploadConfig struct {
-	MaxSize           int64    `mapstructure:"max_size"`
-	AllowedTypes      []string `mapstructure:"allowed_types"`
-	AllowedExtensions []string `mapstructure:"allowed_extensions"`
-	MaxWidth          int      `mapstructure:"max_width"`
-	MaxHeight         int      `mapstructure:"max_height"`
+	MaxSize           int64              `mapstructure:"max_size"`
+	AllowedTypes      []string           `mapstructure:"allowed_types"`
+	AllowedExtensions []string           `mapstructure:"allowed_extensions"`
+	MaxWidth          int                `mapstructure:"max_width"`
+	MaxHeight         int                `mapstructure:"max_height"`
+	WebDAV            UploadWebDAVConfig `mapstructure:"webdav"`
+}
+
+type UploadWebDAVConfig struct {
+	URL      string `mapstructure:"url"`
+	Username string `mapstructure:"username"`
+	Password string `mapstructure:"password"`
 }
 
 // CORSConfig 跨域配置
@@ -398,6 +405,9 @@ func Load() *Config {
 	})
 	viper.SetDefault("upload.max_width", 4096)
 	viper.SetDefault("upload.max_height", 4096)
+	viper.SetDefault("upload.webdav.url", "")
+	viper.SetDefault("upload.webdav.username", "")
+	viper.SetDefault("upload.webdav.password", "")
 	viper.SetDefault("cors.allowed_origins", DefaultCORSAllowedOrigins())
 	viper.SetDefault("cors.allowed_methods", DefaultCORSAllowedMethods())
 	viper.SetDefault("cors.allowed_headers", DefaultCORSAllowedHeaders())

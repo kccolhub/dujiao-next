@@ -79,6 +79,7 @@ import (
 	broadcastapp "github.com/dujiao-next/internal/modules/telegram/broadcast/application"
 	broadcastcontract "github.com/dujiao-next/internal/modules/telegram/broadcast/contract"
 	uploadapp "github.com/dujiao-next/internal/modules/upload/application"
+	"github.com/dujiao-next/internal/modules/upload/infrastructure/webdavstore"
 	walletapp "github.com/dujiao-next/internal/modules/wallet/application"
 	walletgormstore "github.com/dujiao-next/internal/modules/wallet/infrastructure/gormstore"
 	"github.com/dujiao-next/internal/queue"
@@ -148,6 +149,7 @@ type Container struct {
 	EmailBrandResolver            mailbrand.Resolver
 	CaptchaService                *captchaapp.Service
 	UploadService                 *uploadapp.Service
+	WebDAVUploads                 *webdavstore.Store
 	ProductReadService            *productapplication.Service
 	ProductAdminService           *productadmin.AdminService
 	ProductWriteService           *productwrite.WriteService

@@ -157,11 +157,13 @@ func (s *Service) SaveFileWithMeta(file *multipart.FileHeader, scene string) (*c
 	year := now.Format("2006")
 	month := now.Format("01")
 	storedURL, err := s.store.Save(contract.StoreInput{
-		Source:   src,
-		Scene:    normalizedScene,
-		Year:     year,
-		Month:    month,
-		Filename: filename,
+		Source:      src,
+		Scene:       normalizedScene,
+		Year:        year,
+		Month:       month,
+		Filename:    filename,
+		ContentType: contentType,
+		Size:        file.Size,
 	})
 	if err != nil {
 		return nil, err

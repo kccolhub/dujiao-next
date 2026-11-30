@@ -18,6 +18,7 @@ import (
 	tokenpayadapter "github.com/dujiao-next/internal/modules/payment/infrastructure/gateway/adapters/tokenpay"
 	wechatpayadapter "github.com/dujiao-next/internal/modules/payment/infrastructure/gateway/adapters/wechatpay"
 	paymentprovider "github.com/dujiao-next/internal/modules/payment/infrastructure/gateway/provider"
+	"github.com/dujiao-next/internal/modules/upload/infrastructure/webdavstore"
 	"github.com/dujiao-next/internal/queue"
 )
 
@@ -44,6 +45,13 @@ func NewContainer(cfg *config.Config) (*Container, error) {
 		Config:                  cfg,
 		QueueClient:             queueClient,
 		PaymentProviderRegistry: newPaymentProviderRegistry(),
+	}
+	if webDAV := cfg.Upload.WebDAV; webDAV.URL != "" {
+		store, err := webdavstore.New(webDAV.URL, webDAV.Username, webDAV.Password)
+		if err != nil {
+			return nil, err
+		}
+		c.WebDAVUploads = store
 	}
 	if err := c.initRepositories(); err != nil {
 		return nil, err
