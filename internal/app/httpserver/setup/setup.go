@@ -1,4 +1,4 @@
-package httpserver
+package setup
 
 import (
 	"crypto/subtle"
@@ -37,7 +37,7 @@ func setupText(language string) setupCopy {
 	}
 }
 
-func registerWebSetup(r *gin.Engine, cfg *config.Config, admins admincontract.Store) {
+func Register(r *gin.Engine, cfg *config.Config, admins admincontract.Store) {
 	adminPath := cfg.Web.AdminPath
 	setupCode := []byte(config.SetupCode(cfg.App.SecretKey))
 

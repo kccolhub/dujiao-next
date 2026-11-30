@@ -1,4 +1,4 @@
-package httpserver
+package setup
 
 import (
 	"net/http"
@@ -37,7 +37,7 @@ func TestWebSetupClaimsEmptyInstallation(t *testing.T) {
 	cfg.Security.PasswordPolicy.MinLength = 12
 	store := &setupAdminStore{}
 	router := gin.New()
-	registerWebSetup(router, cfg, store)
+	Register(router, cfg, store)
 	router.GET("/console/", func(c *gin.Context) { c.Status(http.StatusOK) })
 	request := func(method, path string, body url.Values) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(method, path, strings.NewReader(body.Encode()))
