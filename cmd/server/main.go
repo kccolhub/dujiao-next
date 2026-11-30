@@ -39,6 +39,16 @@ const (
 )
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "setup-code" {
+		cfg := config.Load()
+		if !cfg.Bootstrap.WebSetup || len(weakRuntimeSecretNames(cfg)) > 0 {
+			fmt.Fprintln(os.Stderr, "web setup requires a valid managed configuration")
+			os.Exit(1)
+		}
+		fmt.Println(config.SetupCode(cfg.App.SecretKey))
+		return
+	}
+
 	// admin 子命令短路：./dujiao-api admin <subcommand>
 	// 在 banner / web 提示 / migrate / default admin / app.Run 之前处理，
 	// 避免运维操作时打印一堆无关日志。
@@ -152,11 +162,13 @@ func main() {
 	}
 
 	// 初始化默认管理员账号
-	if generated, err := adminapplication.InitDefaultAdmin(adminstore.New(gormdb.DB), defaultAdminUser, defaultAdminPass); err != nil {
-		stdLog.Printf("警告: 初始化默认管理员失败: %v", err)
-	} else if generated != "" {
-		// 只打到控制台不进日志文件；忘记了可用 ./dujiao-next admin reset-password 重置
-		fmt.Printf("%s已创建默认超级管理员，随机密码: %s（仅显示这一次，请登录后立即修改）%s\n", ansiBrightMag, generated, ansiReset)
+	if !cfg.Bootstrap.WebSetup {
+		if generated, err := adminapplication.InitDefaultAdmin(adminstore.New(gormdb.DB), defaultAdminUser, defaultAdminPass); err != nil {
+			stdLog.Printf("警告: 初始化默认管理员失败: %v", err)
+		} else if generated != "" {
+			// 只打到控制台不进日志文件；忘记了可用 ./dujiao-next admin reset-password 重置
+			fmt.Printf("%s已创建默认超级管理员，随机密码: %s（仅显示这一次，请登录后立即修改）%s\n", ansiBrightMag, generated, ansiReset)
+		}
 	}
 
 	// 设置 Gin 模式

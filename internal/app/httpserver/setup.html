@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="{{.Lang}}">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}</title>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+  body { display: grid; min-height: 100svh; place-items: center; margin: 0; }
+  main { width: min(100% - 3rem, 26rem); padding: 1.5rem; }
+  h1 { margin: 0; }
+  p { line-height: 1.5; }
+  form, label { display: grid; gap: .5rem; }
+  form { gap: 1rem; margin-top: 1.5rem; }
+  input, button { font: inherit; padding: .65rem; border: 1px solid GrayText; border-radius: .4rem; }
+  button { background: AccentColor; color: AccentColorText; cursor: pointer; }
+  [role="alert"] { color: light-dark(#a32722, #ffaba6); }
+</style>
+<main>
+  <h1>{{.Title}}</h1>
+  <p>{{.Details}}</p>
+  {{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
+  <form method="post" action="/api/v1/setup">
+    <label>{{.Code}}<input name="code" type="password" autocomplete="off" required></label>
+    <label>{{.Password}}<input name="password" type="password" autocomplete="new-password" required></label>
+    <label>{{.Confirm}}<input name="confirm" type="password" autocomplete="new-password" required></label>
+    <button type="submit">{{.Submit}}</button>
+  </form>
+</main>
+</html>

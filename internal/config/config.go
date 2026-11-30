@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 
 	"github.com/dujiao-next/internal/constants"
@@ -97,6 +98,7 @@ type JWTConfig struct {
 type BootstrapConfig struct {
 	DefaultAdminUsername string `mapstructure:"default_admin_username"`
 	DefaultAdminPassword string `mapstructure:"default_admin_password"`
+	WebSetup             bool   `mapstructure:"web_setup"`
 }
 
 // TelegramAuthConfig Telegram 登录配置
@@ -344,6 +346,7 @@ func Load() *Config {
 	viper.SetDefault("user_jwt.remember_me_expire_hours", 168)
 	viper.SetDefault("bootstrap.default_admin_username", "")
 	viper.SetDefault("bootstrap.default_admin_password", "")
+	viper.SetDefault("bootstrap.web_setup", false)
 	viper.SetDefault("telegram_auth.enabled", false)
 	viper.SetDefault("telegram_auth.bot_username", "")
 	viper.SetDefault("telegram_auth.bot_token", "")
@@ -443,7 +446,18 @@ func Load() *Config {
 	viper.SetEnvKeyReplacer(strings.NewReplacer(".", "_")) // 将 . 替换为 _ (例如 server.port -> SERVER_PORT)
 
 	// 读取配置文件
+	managedPath := strings.TrimSpace(os.Getenv("DJ_CONFIG_FILE"))
+	if managedPath != "" {
+		if err := PrepareManagedFile(managedPath); err != nil {
+			panic(fmt.Errorf("准备运行配置失败: %w", err))
+		}
+		viper.SetConfigFile(managedPath)
+		viper.SetConfigType("yaml")
+	}
 	if err := viper.ReadInConfig(); err != nil {
+		if managedPath != "" {
+			panic(fmt.Errorf("读取运行配置失败: %w", err))
+		}
 		logger.Warnw("config_file_read_failed",
 			"error", err,
 			"fallback", "env_or_defaults",
