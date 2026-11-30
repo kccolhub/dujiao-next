@@ -19,6 +19,7 @@ import (
 var redisClient *redis.Client
 var redisPrefix string
 var redisEnabled bool
+var redisServicePrefix string
 
 // ErrUnavailable indicates that a cache-backed security primitive cannot be
 // used because Redis is disabled or was not initialized. Callers that require
@@ -29,6 +30,7 @@ var ErrUnavailable = errors.New("redis cache unavailable")
 func InitRedis(cfg *config.RedisConfig) error {
 	if cfg == nil || !cfg.Enabled {
 		redisEnabled = false
+		redisServicePrefix = ""
 		return nil
 	}
 	addr := strings.TrimSpace(cfg.Host)
@@ -40,18 +42,24 @@ func InitRedis(cfg *config.RedisConfig) error {
 		port = 6379
 	}
 	redisPrefix = strings.TrimSpace(cfg.Prefix)
+	redisServicePrefix = cfg.ServicePrefix
 	if redisPrefix == "" {
 		redisPrefix = constants.RedisPrefixDefault
 	}
 
 	redisClient = redis.NewClient(&redis.Options{
 		Addr:     fmt.Sprintf("%s:%d", addr, port),
+		Username: cfg.Username,
 		Password: cfg.Password,
 		DB:       cfg.DB,
 	})
 	redisEnabled = true
 	return nil
 }
+
+// ScopeKey prefixes direct Redis keys for a service ACL, including callers
+// that bypass the JSON and lock helpers.
+func ScopeKey(key string) string { return redisServicePrefix + key }
 
 // Enabled 判断缓存是否启用
 func Enabled() bool {

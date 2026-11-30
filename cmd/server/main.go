@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -15,6 +16,7 @@ import (
 	"github.com/dujiao-next/internal/admincmd"
 	"github.com/dujiao-next/internal/app"
 	databasemigrations "github.com/dujiao-next/internal/bootstrap/database/migrations"
+	"github.com/dujiao-next/internal/bootstrap/database/runtimekeys"
 	"github.com/dujiao-next/internal/config"
 	"github.com/dujiao-next/internal/logger"
 	adminapplication "github.com/dujiao-next/internal/modules/identity/admin/application"
@@ -41,6 +43,16 @@ const (
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "setup-code" {
 		cfg := config.Load()
+		if cfg.Bootstrap.DatabaseKeys {
+			if err := initDatabase(cfg); err != nil {
+				fmt.Fprintf(os.Stderr, "init db: %v\n", err)
+				os.Exit(1)
+			}
+			if err := loadDatabaseKeys(cfg); err != nil {
+				fmt.Fprintf(os.Stderr, "load runtime keys: %v\n", err)
+				os.Exit(1)
+			}
+		}
 		if !cfg.Bootstrap.WebSetup || len(weakRuntimeSecretNames(cfg)) > 0 {
 			fmt.Fprintln(os.Stderr, "web setup requires a valid managed configuration")
 			os.Exit(1)
@@ -103,7 +115,7 @@ func main() {
 	stdLog := logger.StdLogger()
 
 	weakSecrets := weakRuntimeSecretNames(cfg)
-	if len(weakSecrets) > 0 {
+	if len(weakSecrets) > 0 && !cfg.Bootstrap.DatabaseKeys {
 		stdLog.Fatalf("以下运行时密钥过弱、重复或仍为默认值，请配置彼此独立的强随机密钥: %s", strings.Join(weakSecrets, ", "))
 	}
 	defaultAdminUser, defaultAdminPass := resolveDefaultAdminCredentials(cfg)
@@ -138,12 +150,7 @@ func main() {
 	}
 
 	// 初始化数据库
-	if err := gormdb.InitDB(cfg.Database.Driver, cfg.Database.DSN, gormdb.DBPoolConfig{
-		MaxOpenConns:           cfg.Database.Pool.MaxOpenConns,
-		MaxIdleConns:           cfg.Database.Pool.MaxIdleConns,
-		ConnMaxLifetimeSeconds: cfg.Database.Pool.ConnMaxLifetimeSeconds,
-		ConnMaxIdleTimeSeconds: cfg.Database.Pool.ConnMaxIdleTimeSeconds,
-	}, cfg.Server.Mode); err != nil {
+	if err := initDatabase(cfg); err != nil {
 		stdLog.Fatalf("数据库初始化失败: %v", err)
 	}
 
@@ -154,6 +161,12 @@ func main() {
 		stdLog.Printf("记录数据库迁移开始状态失败，已拒绝继续启动: %v", err)
 		printUpdateStateRecoveryHint()
 		os.Exit(1)
+	}
+
+	if cfg.Bootstrap.DatabaseKeys {
+		if err := loadDatabaseKeys(cfg); err != nil {
+			stdLog.Fatalf("初始化运行时密钥失败: %v", err)
+		}
 	}
 
 	// 自动迁移数据库表
@@ -388,18 +401,50 @@ func runRollbackCommand(args []string) {
 // 后委托给 internal/admincmd 包，不启动 HTTP / worker / web 等服务。
 func runAdminSubcommand(args []string) {
 	cfg := config.Load()
-	if err := gormdb.InitDB(cfg.Database.Driver, cfg.Database.DSN, gormdb.DBPoolConfig{
-		MaxOpenConns:           cfg.Database.Pool.MaxOpenConns,
-		MaxIdleConns:           cfg.Database.Pool.MaxIdleConns,
-		ConnMaxLifetimeSeconds: cfg.Database.Pool.ConnMaxLifetimeSeconds,
-		ConnMaxIdleTimeSeconds: cfg.Database.Pool.ConnMaxIdleTimeSeconds,
-	}, cfg.Server.Mode); err != nil {
+	if err := initDatabase(cfg); err != nil {
 		fmt.Fprintf(os.Stderr, "init db: %v\n", err)
 		os.Exit(1)
 	}
 	// 重置密码 / 2FA 后需清理鉴权缓存，Redis 不可用不阻断命令
 	_ = cache.InitRedis(&cfg.Redis)
 	admincmd.Run(args)
+}
+
+func initDatabase(cfg *config.Config) error {
+	return gormdb.InitDB(cfg.Database.Driver, cfg.Database.DSN, gormdb.DBPoolConfig{
+		MaxOpenConns:           cfg.Database.Pool.MaxOpenConns,
+		MaxIdleConns:           cfg.Database.Pool.MaxIdleConns,
+		ConnMaxLifetimeSeconds: cfg.Database.Pool.ConnMaxLifetimeSeconds,
+		ConnMaxIdleTimeSeconds: cfg.Database.Pool.ConnMaxIdleTimeSeconds,
+	}, cfg.Server.Mode)
+}
+
+func loadDatabaseKeys(cfg *config.Config) error {
+	var seed runtimekeys.RuntimeKeys
+	if len(weakRuntimeSecretNames(cfg)) == 0 {
+		seed = runtimekeys.RuntimeKeys{
+			Application: cfg.App.SecretKey,
+			AdminJWT:    cfg.JWT.SecretKey,
+			UserJWT:     cfg.UserJWT.SecretKey,
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	db, err := gormdb.DB.DB()
+	if err != nil {
+		return err
+	}
+	keys, err := runtimekeys.EnsureRuntimeKeys(ctx, db, seed)
+	if err != nil {
+		return err
+	}
+	cfg.App.SecretKey = keys.Application
+	cfg.JWT.SecretKey = keys.AdminJWT
+	cfg.UserJWT.SecretKey = keys.UserJWT
+	if len(weakRuntimeSecretNames(cfg)) > 0 {
+		return errors.New("invalid runtime keys in PostgreSQL")
+	}
+	return nil
 }
 
 // resolveDefaultAdminCredentials 解析默认管理员初始化凭据（环境变量优先，其次 config.yml）

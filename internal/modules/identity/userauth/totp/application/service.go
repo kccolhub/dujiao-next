@@ -152,7 +152,7 @@ func (s *Service) Setup(userID uint) (*SetupResult, error) {
 		return nil, err
 	}
 	if s.redis != nil {
-		_ = s.redis.Del(context.Background(), userEnableFailKey(userID)).Err()
+		_ = s.redis.Del(context.Background(), s.userEnableFailKey(userID)).Err()
 	}
 	return &SetupResult{
 		Secret:     key.Secret(),
@@ -348,25 +348,25 @@ func (s *Service) SaveEnabled(userID uint, result *totpapplication.EnableResult)
 
 func (s *Service) ClearEnableFailures(userID uint) {
 	if s.redis != nil {
-		_ = s.redis.Del(context.Background(), userEnableFailKey(userID)).Err()
+		_ = s.redis.Del(context.Background(), s.userEnableFailKey(userID)).Err()
 	}
 }
 
-func userEnableFailKey(userID uint) string {
-	return fmt.Sprintf("2fa:user:enable:%d:fails", userID)
+func (s *Service) userEnableFailKey(userID uint) string {
+	return s.cfg.Redis.ScopeKey(fmt.Sprintf("2fa:user:enable:%d:fails", userID))
 }
 
 func (s *Service) CheckEnableFailures(userID uint) error {
 	if s.redis == nil {
 		return nil
 	}
-	v, err := s.redis.Get(context.Background(), userEnableFailKey(userID)).Int()
+	v, err := s.redis.Get(context.Background(), s.userEnableFailKey(userID)).Int()
 	if err != nil && !errors.Is(err, redis.Nil) {
 		return nil
 	}
 	if v >= userTotpEnableMaxFailures {
 		_ = s.userRepo.UpdateTOTPPending(userID, "", time.Time{})
-		_ = s.redis.Del(context.Background(), userEnableFailKey(userID)).Err()
+		_ = s.redis.Del(context.Background(), s.userEnableFailKey(userID)).Err()
 		return totpapplication.ErrTooManyAttempts
 	}
 	return nil
@@ -377,9 +377,9 @@ func (s *Service) BumpEnableFailure(userID uint) {
 		return
 	}
 	ctx := context.Background()
-	cnt, err := s.redis.Incr(ctx, userEnableFailKey(userID)).Result()
+	cnt, err := s.redis.Incr(ctx, s.userEnableFailKey(userID)).Result()
 	if err == nil && cnt == 1 {
-		_ = s.redis.Expire(ctx, userEnableFailKey(userID), userTotpPendingTTL).Err()
+		_ = s.redis.Expire(ctx, s.userEnableFailKey(userID), userTotpPendingTTL).Err()
 	}
 }
 

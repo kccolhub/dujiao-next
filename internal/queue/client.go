@@ -248,7 +248,7 @@ func (c *Client) EnqueueTelegramBroadcast(payload TelegramBroadcastPayload, opts
 }
 
 // BuildServerConfig 生成队列服务配置
-func BuildServerConfig(cfg *config.QueueConfig) (asynq.RedisClientOpt, asynq.Config) {
+func BuildServerConfig(cfg *config.QueueConfig) (asynq.RedisConnOpt, asynq.Config) {
 	opt := buildRedisOpt(cfg)
 	concurrency := 10
 	if cfg != nil && cfg.Concurrency > 0 {
@@ -264,10 +264,11 @@ func BuildServerConfig(cfg *config.QueueConfig) (asynq.RedisClientOpt, asynq.Con
 	}
 }
 
-func buildRedisOpt(cfg *config.QueueConfig) asynq.RedisClientOpt {
+func buildRedisOpt(cfg *config.QueueConfig) asynq.RedisConnOpt {
 	host := "127.0.0.1"
 	port := 6379
 	password := ""
+	username := ""
 	db := 0
 	if cfg != nil {
 		if strings.TrimSpace(cfg.Host) != "" {
@@ -277,11 +278,17 @@ func buildRedisOpt(cfg *config.QueueConfig) asynq.RedisClientOpt {
 			port = cfg.Port
 		}
 		password = cfg.Password
+		username = cfg.Username
 		db = cfg.DB
 	}
-	return asynq.RedisClientOpt{
+	options := asynq.RedisClientOpt{
 		Addr:     fmt.Sprintf("%s:%d", host, port),
+		Username: username,
 		Password: password,
 		DB:       db,
 	}
+	if cfg != nil && cfg.KeyPrefix != "" {
+		return namespacedRedisOptions{RedisClientOpt: options, prefix: redisPrefixHook(cfg.KeyPrefix)}
+	}
+	return options
 }

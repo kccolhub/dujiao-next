@@ -99,6 +99,7 @@ type BootstrapConfig struct {
 	DefaultAdminUsername string `mapstructure:"default_admin_username"`
 	DefaultAdminPassword string `mapstructure:"default_admin_password"`
 	WebSetup             bool   `mapstructure:"web_setup"`
+	DatabaseKeys         bool   `mapstructure:"-"`
 }
 
 // TelegramAuthConfig Telegram 登录配置
@@ -121,12 +122,19 @@ type GoogleAuthConfig struct {
 
 // RedisConfig Redis 配置
 type RedisConfig struct {
-	Enabled  bool   `mapstructure:"enabled"`
-	Host     string `mapstructure:"host"`
-	Port     int    `mapstructure:"port"`
-	Password string `mapstructure:"password"`
-	DB       int    `mapstructure:"db"`
-	Prefix   string `mapstructure:"prefix"`
+	Enabled       bool   `mapstructure:"enabled"`
+	Host          string `mapstructure:"host"`
+	Port          int    `mapstructure:"port"`
+	Username      string `mapstructure:"username"`
+	Password      string `mapstructure:"password"`
+	DB            int    `mapstructure:"db"`
+	Prefix        string `mapstructure:"prefix"`
+	ServicePrefix string `mapstructure:"-"`
+}
+
+// ScopeKey applies the platform ACL namespace to direct Redis operations.
+func (c RedisConfig) ScopeKey(key string) string {
+	return c.ServicePrefix + key
 }
 
 // QueueConfig 异步队列配置
@@ -134,11 +142,13 @@ type QueueConfig struct {
 	Enabled              bool           `mapstructure:"enabled"`
 	Host                 string         `mapstructure:"host"`
 	Port                 int            `mapstructure:"port"`
+	Username             string         `mapstructure:"username"`
 	Password             string         `mapstructure:"password"`
 	DB                   int            `mapstructure:"db"`
 	Concurrency          int            `mapstructure:"concurrency"`
 	Queues               map[string]int `mapstructure:"queues"`
 	UpstreamSyncInterval string         `mapstructure:"upstream_sync_interval"` // 上游库存同步间隔，如 "5m"、"10m"，默认 "5m"
+	KeyPrefix            string         `mapstructure:"-"`
 }
 
 // OrderConfig 订单配置
@@ -357,12 +367,14 @@ func Load() *Config {
 	viper.SetDefault("redis.enabled", true)
 	viper.SetDefault("redis.host", "127.0.0.1")
 	viper.SetDefault("redis.port", 6379)
+	viper.SetDefault("redis.username", "")
 	viper.SetDefault("redis.password", "")
 	viper.SetDefault("redis.db", 0)
 	viper.SetDefault("redis.prefix", constants.RedisPrefixDefault)
 	viper.SetDefault("queue.enabled", true)
 	viper.SetDefault("queue.host", "127.0.0.1")
 	viper.SetDefault("queue.port", 6379)
+	viper.SetDefault("queue.username", "")
 	viper.SetDefault("queue.password", "")
 	viper.SetDefault("queue.db", 1)
 	viper.SetDefault("queue.concurrency", 10)
@@ -470,6 +482,11 @@ func Load() *Config {
 	if err := viper.Unmarshal(&cfg); err != nil {
 		logger.Errorw("config_unmarshal_failed", "error", err)
 		panic(fmt.Errorf("配置解析失败: %w", err))
+	}
+	if os.Getenv("DJ_USE_SERVICE_CONNECTIONS") == "true" {
+		if err := applyServiceConnections(&cfg, os.Getenv); err != nil {
+			panic(fmt.Errorf("服务连接配置无效: %w", err))
+		}
 	}
 
 	return &cfg

@@ -52,7 +52,7 @@ func (l *Limiter) Check(input orderriskcontract.CheckInput, config settingssecur
 }
 
 func checkSingle(ctx context.Context, client *redis.Client, key string, config settingssecurity.OrderRateLimitConfig) error {
-	result, err := orderRateLimitScript.Run(ctx, client, []string{key},
+	result, err := orderRateLimitScript.Run(ctx, client, []string{cache.ScopeKey(key)},
 		config.WindowSeconds, config.MaxRequests, config.BlockSeconds,
 	).Result()
 	if err != nil {

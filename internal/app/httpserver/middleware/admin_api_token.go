@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/dujiao-next/internal/cache"
 	"github.com/dujiao-next/internal/config"
 	"github.com/dujiao-next/internal/i18n"
 	"github.com/dujiao-next/internal/logger"
@@ -99,10 +100,10 @@ func AdminAPITokenRateLimit(client *redis.Client, cfg config.AdminAPIRateLimitCo
 	if cfg.MaxRequests <= 0 {
 		cfg.MaxRequests = 120
 	}
-	rule := RateLimitRule{Prefix: "admin_api_token_ip", WindowSeconds: cfg.WindowSeconds, MaxRequests: cfg.MaxRequests}
+	rule := RateLimitRule{Prefix: cache.ScopeKey("admin_api_token_ip"), WindowSeconds: cfg.WindowSeconds, MaxRequests: cfg.MaxRequests}
 	key := KeyByIP
 	if authenticated {
-		rule.Prefix = "admin_api_token"
+		rule.Prefix = cache.ScopeKey("admin_api_token")
 		key = func(c *gin.Context) string { return fmt.Sprint(c.GetUint("admin_api_token_id")) }
 	}
 	limit := RateLimitMiddleware(client, rule, key)
