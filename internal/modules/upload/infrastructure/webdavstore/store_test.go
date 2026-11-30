@@ -1,10 +1,13 @@
 package webdavstore
 
 import (
+	"errors"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/dujiao-next/internal/modules/upload/contract"
@@ -12,6 +15,7 @@ import (
 
 func TestSaveAndServe(t *testing.T) {
 	const name = "c5298bf4-6913-4d24-9428-69d86b39f183.png"
+	var deleted atomic.Bool
 	dav := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user, password, ok := r.BasicAuth()
 		if !ok || user != "test-user" || password != "test-password" || r.URL.Path != "/dav/"+name || r.URL.RawQuery != "" {
@@ -35,6 +39,12 @@ func TestSaveAndServe(t *testing.T) {
 			w.Header().Set("Set-Cookie", "private=true")
 			w.WriteHeader(http.StatusPartialContent)
 			_, _ = io.WriteString(w, "im")
+		case http.MethodDelete:
+			if deleted.Swap(true) {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
 		default:
 			t.Errorf("unexpected method %s", r.Method)
 			w.WriteHeader(http.StatusMethodNotAllowed)
@@ -68,5 +78,11 @@ func TestSaveAndServe(t *testing.T) {
 	store.ServeHTTP(response, httptest.NewRequest(http.MethodGet, contract.WebDAVURLPrefix+"../private.png", nil))
 	if response.Code != http.StatusNotFound {
 		t.Errorf("invalid upload path returned HTTP %d", response.Code)
+	}
+	if err := store.Remove(saved); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Remove(saved); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("removing a missing object returned %v", err)
 	}
 }

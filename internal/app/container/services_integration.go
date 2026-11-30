@@ -63,7 +63,7 @@ func (c *Container) initIntegrationServices() {
 	c.SiteConnectionService = siteconnectionapp.NewService(c.SiteConnectionRepo, c.Config.App.SecretKey, "uploads")
 	mediaCore := contentapp.NewMediaService(
 		contentgormstore.NewMediaStore(gormdb.DB),
-		localfilestore.New(),
+		mediaFileStore{FileStore: localfilestore.New(), webDAV: c.WebDAVUploads},
 		contentapp.WarningLoggerFunc(logger.Warnw),
 	)
 	c.ContentMediaService = mediaCore

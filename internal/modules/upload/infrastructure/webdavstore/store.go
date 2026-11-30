@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -61,11 +62,7 @@ func (s *Store) newRequest(ctx context.Context, method, name string, body io.Rea
 func (s *Store) Save(input contract.StoreInput) (string, error) {
 	name := input.Filename
 	if !objectName.MatchString(name) {
-		// Telegram uploads may use extensions beyond the regular image allowlist.
-		name, _, _ = strings.Cut(name, ".")
-		if !objectName.MatchString(name) {
-			return "", errors.New("invalid WebDAV upload filename")
-		}
+		return "", errors.New("invalid WebDAV upload filename")
 	}
 	request, err := s.newRequest(context.Background(), http.MethodPut, name, input.Source)
 	if err != nil {
@@ -82,6 +79,30 @@ func (s *Store) Save(input contract.StoreInput) (string, error) {
 		return "", fmt.Errorf("WebDAV upload returned HTTP %d", response.StatusCode)
 	}
 	return contract.WebDAVURLPrefix + name, nil
+}
+
+// Remove cleans up a remote image after its media record is deleted.
+func (s *Store) Remove(publicPath string) error {
+	name, ok := strings.CutPrefix(publicPath, contract.WebDAVURLPrefix)
+	if !ok || !objectName.MatchString(name) {
+		return fs.ErrNotExist
+	}
+	request, err := s.newRequest(context.Background(), http.MethodDelete, name, nil)
+	if err != nil {
+		return err
+	}
+	response, err := s.client.Do(request)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	if response.StatusCode == http.StatusNotFound {
+		return fs.ErrNotExist
+	}
+	if response.StatusCode != http.StatusNoContent && response.StatusCode != http.StatusOK {
+		return fmt.Errorf("WebDAV delete returned HTTP %d", response.StatusCode)
+	}
+	return nil
 }
 
 // ServeHTTP proxies only generated upload paths and never exposes WebDAV credentials or listings.
