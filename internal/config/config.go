@@ -226,9 +226,10 @@ type UploadConfig struct {
 }
 
 type UploadWebDAVConfig struct {
-	URL      string `mapstructure:"url"`
-	Username string `mapstructure:"username"`
-	Password string `mapstructure:"password"`
+	URL       string `mapstructure:"url"`
+	PublicURL string `mapstructure:"public_url"`
+	Username  string `mapstructure:"username"`
+	Password  string `mapstructure:"password"`
 }
 
 // CORSConfig 跨域配置
@@ -406,6 +407,7 @@ func Load() *Config {
 	viper.SetDefault("upload.max_width", 4096)
 	viper.SetDefault("upload.max_height", 4096)
 	viper.SetDefault("upload.webdav.url", "")
+	viper.SetDefault("upload.webdav.public_url", "")
 	viper.SetDefault("upload.webdav.username", "")
 	viper.SetDefault("upload.webdav.password", "")
 	viper.SetDefault("cors.allowed_origins", DefaultCORSAllowedOrigins())

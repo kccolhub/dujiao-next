@@ -47,7 +47,7 @@ func NewContainer(cfg *config.Config) (*Container, error) {
 		PaymentProviderRegistry: newPaymentProviderRegistry(),
 	}
 	if webDAV := cfg.Upload.WebDAV; webDAV.URL != "" {
-		store, err := webdavstore.New(webDAV.URL, webDAV.Username, webDAV.Password)
+		store, err := webdavstore.New(webDAV.URL, webDAV.PublicURL, webDAV.Username, webDAV.Password)
 		if err != nil {
 			return nil, err
 		}

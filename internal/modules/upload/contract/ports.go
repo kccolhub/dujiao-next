@@ -2,9 +2,6 @@ package contract
 
 import "io"
 
-// WebDAVURLPrefix identifies WebDAV uploads in saved image URLs.
-const WebDAVURLPrefix = "/uploads/webdav/"
-
 // Result 是上传成功后的文件元数据。
 type Result struct {
 	URL      string

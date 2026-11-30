@@ -13,7 +13,7 @@ import (
 	"github.com/dujiao-next/internal/modules/upload/contract"
 )
 
-func TestSaveAndServe(t *testing.T) {
+func TestSaveAndRemove(t *testing.T) {
 	const name = "c5298bf4-6913-4d24-9428-69d86b39f183.png"
 	var deleted atomic.Bool
 	dav := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -30,15 +30,6 @@ func TestSaveAndServe(t *testing.T) {
 				t.Errorf("unexpected upload body or metadata, read error %v", err)
 			}
 			w.WriteHeader(http.StatusCreated)
-		case http.MethodGet:
-			if r.Header.Get("Range") != "bytes=0-1" {
-				t.Error("missing range header")
-			}
-			w.Header().Set("Content-Type", "image/png")
-			w.Header().Set("Content-Range", "bytes 0-1/5")
-			w.Header().Set("Set-Cookie", "private=true")
-			w.WriteHeader(http.StatusPartialContent)
-			_, _ = io.WriteString(w, "im")
 		case http.MethodDelete:
 			if deleted.Swap(true) {
 				w.WriteHeader(http.StatusNotFound)
@@ -52,37 +43,28 @@ func TestSaveAndServe(t *testing.T) {
 	}))
 	defer dav.Close()
 
-	store, err := New(dav.URL+"/dav/", "test-user", "test-password")
+	const publicURL = "https://cdn.example.test/image/dujiao/test/"
+	store, err := New(dav.URL+"/dav/", publicURL, "test-user", "test-password")
 	if err != nil {
 		t.Fatal(err)
 	}
 	saved, err := store.Save(contract.StoreInput{
 		Source: strings.NewReader("image"), Filename: name, ContentType: "image/png", Size: 5,
 	})
-	if err != nil || saved != contract.WebDAVURLPrefix+name {
+	if err != nil || saved != publicURL+name {
 		t.Fatalf("unexpected upload result %q, %v", saved, err)
 	}
 
-	request := httptest.NewRequest(http.MethodGet, saved+"?ignored=true", nil)
-	request.Header.Set("Range", "bytes=0-1")
-	response := httptest.NewRecorder()
-	store.ServeHTTP(response, request)
-	if response.Code != http.StatusPartialContent || response.Body.String() != "im" ||
-		response.Header().Get("Content-Type") != "image/png" ||
-		response.Header().Get("Content-Range") != "bytes 0-1/5" ||
-		response.Header().Get("Set-Cookie") != "" {
-		t.Errorf("unexpected image response, code %d, headers %v, body %q", response.Code, response.Header(), response.Body)
+	if handled, err := store.Remove("https://another.example.test/" + name); handled || err != nil {
+		t.Errorf("unrelated image URL was handled: %t, %v", handled, err)
 	}
-
-	response = httptest.NewRecorder()
-	store.ServeHTTP(response, httptest.NewRequest(http.MethodGet, contract.WebDAVURLPrefix+"../private.png", nil))
-	if response.Code != http.StatusNotFound {
-		t.Errorf("invalid upload path returned HTTP %d", response.Code)
+	if handled, err := store.Remove(publicURL + "../" + name); !handled || !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("invalid upload path returned %t, %v", handled, err)
 	}
-	if err := store.Remove(saved); err != nil {
-		t.Fatal(err)
+	if handled, err := store.Remove(saved); !handled || err != nil {
+		t.Fatalf("removing the image returned %t, %v", handled, err)
 	}
-	if err := store.Remove(saved); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("removing a missing object returned %v", err)
+	if handled, err := store.Remove(saved); !handled || !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("removing a missing object returned %t, %v", handled, err)
 	}
 }

@@ -27,9 +27,10 @@ type mediaFileStore struct {
 }
 
 func (s mediaFileStore) Remove(name string) error {
-	publicPath := "/" + name
-	if s.webDAV != nil && strings.HasPrefix(publicPath, uploadcontract.WebDAVURLPrefix) {
-		return s.webDAV.Remove(publicPath)
+	if s.webDAV != nil {
+		if handled, err := s.webDAV.Remove(name); handled {
+			return err
+		}
 	}
 	return s.FileStore.Remove(name)
 }
