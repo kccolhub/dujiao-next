@@ -99,7 +99,7 @@ type MediaStore interface {
 type FileStore interface {
 	Stat(name string) (fs.FileInfo, error)
 	Open(name string) (io.ReadCloser, error)
-	Remove(name string) error
+	Remove(name, webDAVName string) error
 }
 
 // Clock 让发布时间和 Banner 时间窗口可以在测试中固定。

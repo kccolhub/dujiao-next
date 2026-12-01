@@ -121,10 +121,12 @@ func TestUploadFileUsesInjectedMediaRecorderAndRequestContext(t *testing.T) {
 	media.ID = 91
 	recorder := &recordingMediaRecorder{media: media}
 	uploader := &fakeUploader{result: &uploadcontract.Result{
-		URL:      "/uploads/common/asset.txt",
-		Filename: "asset.txt",
-		MimeType: "text/plain",
-		Size:     13,
+		URL:        "https://cdn.example.test/images/upload-id.txt",
+		ObjectKey:  "images/upload-id.txt",
+		WebDAVName: "upload-id.txt",
+		Filename:   "asset.txt",
+		MimeType:   "text/plain",
+		Size:       13,
 	}}
 	handler := NewAdminHandler(uploader, recorder)
 
@@ -144,7 +146,7 @@ func TestUploadFileUsesInjectedMediaRecorderAndRequestContext(t *testing.T) {
 	if recorder.ctx.Value(contextKey{}) != "upload-request" {
 		t.Fatal("request context was not propagated")
 	}
-	if recorder.scene != "common" || recorder.result.Filename != "asset.txt" || recorder.result.URL == "" {
+	if recorder.scene != "common" || recorder.result.Filename != "asset.txt" || recorder.result.WebDAVName != "upload-id.txt" {
 		t.Fatalf("media recorder input mismatch: scene=%q result=%#v", recorder.scene, recorder.result)
 	}
 	var got response.Response
@@ -152,7 +154,7 @@ func TestUploadFileUsesInjectedMediaRecorderAndRequestContext(t *testing.T) {
 		t.Fatalf("decode response: %v", err)
 	}
 	data, ok := got.Data.(map[string]interface{})
-	if !ok || uint(data["media_id"].(float64)) != media.ID {
+	if !ok || uint(data["media_id"].(float64)) != media.ID || data["object_key"] != "images/upload-id.txt" {
 		t.Fatalf("response media_id mismatch: %#v", got.Data)
 	}
 }

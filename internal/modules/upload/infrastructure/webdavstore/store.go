@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/url"
+	"path"
 	"regexp"
 	"strings"
 	"time"
@@ -33,16 +34,20 @@ func New(rawURL, rawPublicURL, username, password string) (*Store, error) {
 	if baseURL == nil || (baseURL.Scheme != "http" && baseURL.Scheme != "https") {
 		return nil, errors.New("upload WebDAV URL must be an HTTP(S) endpoint without credentials, a query or a fragment")
 	}
-	publicURL := parseEndpoint(rawPublicURL)
-	if publicURL == nil || publicURL.Scheme != "https" {
-		return nil, errors.New("upload WebDAV public URL must be an HTTPS endpoint without credentials, a query or a fragment")
+	var publicPrefix string
+	if strings.TrimSpace(rawPublicURL) != "" {
+		publicURL := parseEndpoint(rawPublicURL)
+		if publicURL == nil || publicURL.Scheme != "https" {
+			return nil, errors.New("upload WebDAV public URL must be an HTTPS endpoint without credentials, a query or a fragment")
+		}
+		publicPrefix = strings.TrimRight(publicURL.JoinPath("/").String(), "/") + "/"
 	}
 	if strings.TrimSpace(username) == "" || strings.Contains(username, ":") || password == "" {
 		return nil, errors.New("upload WebDAV username and password are required")
 	}
 	return &Store{
 		baseURL:      baseURL,
-		publicPrefix: strings.TrimRight(publicURL.JoinPath("/").String(), "/") + "/",
+		publicPrefix: publicPrefix,
 		username:     username,
 		password:     password,
 		client: &http.Client{
@@ -73,51 +78,90 @@ func (s *Store) newRequest(ctx context.Context, method, name string, body io.Rea
 }
 
 // Save writes a unique file without requiring WebDAV directory creation permissions.
-func (s *Store) Save(input contract.StoreInput) (string, error) {
+func (s *Store) Save(input contract.StoreInput) (contract.SavedFile, error) {
 	name := input.Filename
 	if !objectName.MatchString(name) {
-		return "", errors.New("invalid WebDAV upload filename")
+		return contract.SavedFile{}, errors.New("invalid WebDAV upload filename")
 	}
 	request, err := s.newRequest(context.Background(), http.MethodPut, name, input.Source)
 	if err != nil {
-		return "", err
+		return contract.SavedFile{}, err
 	}
 	request.ContentLength = input.Size
 	request.Header.Set("Content-Type", input.ContentType)
 	response, err := s.client.Do(request)
 	if err != nil {
-		return "", err
+		return contract.SavedFile{}, err
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return "", fmt.Errorf("WebDAV upload returned HTTP %d", response.StatusCode)
+		return contract.SavedFile{}, fmt.Errorf("WebDAV upload returned HTTP %d", response.StatusCode)
 	}
-	return s.publicPrefix + name, nil
+
+	saved, err := s.uploadResult(response.Header, name)
+	if err != nil {
+		if cleanupErr := s.RemoveByName(name); cleanupErr != nil && !errors.Is(cleanupErr, fs.ErrNotExist) {
+			err = errors.Join(err, fmt.Errorf("cleaning up unregistered WebDAV upload: %w", cleanupErr))
+		}
+	}
+	return saved, err
 }
 
-// Remove deletes a file when its public URL belongs to this store.
+func (s *Store) uploadResult(headers http.Header, name string) (contract.SavedFile, error) {
+	keys := headers.Values("X-Upload-Object-Key")
+	urls := headers.Values("X-Upload-Public-URL")
+	if len(keys) == 0 && len(urls) == 0 && s.publicPrefix != "" {
+		return contract.SavedFile{URL: s.publicPrefix + name, WebDAVName: name}, nil
+	}
+	if len(keys) != 1 || len(urls) != 1 {
+		return contract.SavedFile{}, errors.New("WebDAV upload response must include one object key and one public URL")
+	}
+	key := keys[0]
+	publicURL := parseEndpoint(urls[0])
+	if publicURL == nil || publicURL.Scheme != "https" || publicURL.Path != "/"+key ||
+		path.Clean(publicURL.Path) != publicURL.Path || path.Base(key) != name {
+		return contract.SavedFile{}, errors.New("WebDAV upload response contains an invalid object key or public URL")
+	}
+	return contract.SavedFile{URL: publicURL.String(), ObjectKey: key, WebDAVName: name}, nil
+}
+
+// Remove supports the URL-based reference used by older media records.
 func (s *Store) Remove(publicURL string) (bool, error) {
-	name, ok := strings.CutPrefix(publicURL, s.publicPrefix)
-	if !ok {
+	if s.publicPrefix == "" || !strings.HasPrefix(publicURL, s.publicPrefix) {
 		return false, nil
 	}
+	return true, s.RemoveByName(s.LegacyName(publicURL))
+}
+
+// LegacyName identifies a WebDAV file saved before media records stored its transfer name.
+func (s *Store) LegacyName(publicURL string) string {
+	if s.publicPrefix != "" {
+		if name, ok := strings.CutPrefix(publicURL, s.publicPrefix); ok && objectName.MatchString(name) {
+			return name
+		}
+	}
+	return ""
+}
+
+// RemoveByName deletes the generated file in the authenticated WebDAV account.
+func (s *Store) RemoveByName(name string) error {
 	if !objectName.MatchString(name) {
-		return true, fs.ErrNotExist
+		return fs.ErrNotExist
 	}
 	request, err := s.newRequest(context.Background(), http.MethodDelete, name, nil)
 	if err != nil {
-		return true, err
+		return err
 	}
 	response, err := s.client.Do(request)
 	if err != nil {
-		return true, err
+		return err
 	}
 	defer response.Body.Close()
 	if response.StatusCode == http.StatusNotFound {
-		return true, fs.ErrNotExist
+		return fs.ErrNotExist
 	}
 	if response.StatusCode != http.StatusNoContent && response.StatusCode != http.StatusOK {
-		return true, fmt.Errorf("WebDAV delete returned HTTP %d", response.StatusCode)
+		return fmt.Errorf("WebDAV delete returned HTTP %d", response.StatusCode)
 	}
-	return true, nil
+	return nil
 }

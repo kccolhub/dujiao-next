@@ -12,6 +12,7 @@ import (
 	mappinggormstore "github.com/dujiao-next/internal/modules/catalog/mapping/infrastructure/gormstore"
 	productgormstore "github.com/dujiao-next/internal/modules/catalog/product/store/gormstore"
 	channelclientstore "github.com/dujiao-next/internal/modules/channelclient/infrastructure/gormstore"
+	contentgormstore "github.com/dujiao-next/internal/modules/content/infrastructure/gormstore"
 	coupongormstore "github.com/dujiao-next/internal/modules/coupon/infrastructure/gormstore"
 	dashboardgormstore "github.com/dujiao-next/internal/modules/dashboard/infrastructure/gormstore"
 	downstreamcallbackgormstore "github.com/dujiao-next/internal/modules/downstreamcallback/infrastructure/gormstore"
@@ -39,6 +40,11 @@ import (
 
 func (c *Container) initRepositories() error {
 	db := gormdb.DB
+	if c.WebDAVUploads != nil && c.Config.Upload.WebDAV.PublicURL != "" {
+		if err := contentgormstore.NewMediaStore(db).BackfillWebDAVNames(c.WebDAVUploads.LegacyName); err != nil {
+			return fmt.Errorf("backfill WebDAV media names: %w", err)
+		}
+	}
 	c.AdminStore = adminstore.New(db)
 	c.AdminAPITokenStore = adminapitokenstore.New(db)
 	c.UserStore = userstore.New(db)

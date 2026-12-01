@@ -300,6 +300,46 @@ func TestMediaStoreFiltersUpdatesAndSoftDeletes(t *testing.T) {
 	}
 }
 
+func TestMediaStoreBackfillsOnlyUnregisteredLegacyWebDAVRows(t *testing.T) {
+	store := NewMediaStore(setupContentStoreTest(t))
+	ctx := t.Context()
+	const prefix = "https://cdn.example.test/legacy/"
+	items := []contentdomain.Media{
+		{Path: prefix + "legacy.png"},
+		{Path: prefix + "already.png", WebDAVName: "current.png"},
+		{Path: "https://another.example.test/image.png"},
+		{Path: "/uploads/local.png"},
+		{Path: prefix + "deleted.png"},
+	}
+	for index := range items {
+		if err := store.Create(ctx, &items[index]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := store.Delete(ctx, items[4].ID); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := store.BackfillWebDAVNames(func(publicURL string) string {
+			if name, ok := strings.CutPrefix(publicURL, prefix); ok {
+				return name
+			}
+			return ""
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for index, want := range []string{"legacy.png", "current.png", "", "", ""} {
+		var saved contentdomain.Media
+		if err := store.db.First(&saved, items[index].ID).Error; err != nil {
+			t.Fatal(err)
+		}
+		if saved.WebDAVName != want || saved.Path != items[index].Path {
+			t.Errorf("row %d got name %q and path %q", index, saved.WebDAVName, saved.Path)
+		}
+	}
+}
+
 func TestStoresPropagateCancelledContext(t *testing.T) {
 	db := setupContentStoreTest(t)
 	ctx, cancel := context.WithCancel(context.Background())

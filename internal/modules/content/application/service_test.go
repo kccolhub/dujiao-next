@@ -62,6 +62,25 @@ func TestBannerServicePassesInjectedClockToPublicQuery(t *testing.T) {
 	}
 }
 
+func TestMediaServicePassesWebDAVNameToFileRemoval(t *testing.T) {
+	t.Parallel()
+
+	events := make([]string, 0, 2)
+	store := &mediaStoreStub{
+		media:  &domain.Media{ID: 7, Path: "https://cdn.example.test/old/path.png", WebDAVName: "upload-id.png"},
+		events: &events,
+	}
+	files := &fileStoreStub{events: &events}
+	service := NewMediaService(store, files, nil)
+
+	if err := service.Delete(context.Background(), 7); err != nil {
+		t.Fatalf("Delete() error = %v", err)
+	}
+	if files.removedWebDAVName != "upload-id.png" {
+		t.Fatalf("removed WebDAV name = %q", files.removedWebDAVName)
+	}
+}
+
 func TestMediaServiceDeletesMetadataBeforeBestEffortFileRemoval(t *testing.T) {
 	t.Parallel()
 
@@ -186,9 +205,10 @@ func (s *mediaStoreStub) Delete(context.Context, uint) error {
 }
 
 type fileStoreStub struct {
-	events      *[]string
-	removedPath string
-	removeErr   error
+	events            *[]string
+	removedPath       string
+	removedWebDAVName string
+	removeErr         error
 }
 
 var _ contract.FileStore = (*fileStoreStub)(nil)
@@ -197,9 +217,10 @@ func (s *fileStoreStub) Stat(string) (fs.FileInfo, error) { return nil, fs.ErrNo
 func (s *fileStoreStub) Open(string) (io.ReadCloser, error) {
 	return io.NopCloser(strings.NewReader("")), nil
 }
-func (s *fileStoreStub) Remove(path string) error {
+func (s *fileStoreStub) Remove(path, webDAVName string) error {
 	*s.events = append(*s.events, "file")
 	s.removedPath = path
+	s.removedWebDAVName = webDAVName
 	return s.removeErr
 }
 

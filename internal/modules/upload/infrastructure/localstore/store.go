@@ -25,22 +25,22 @@ func New(root string) *Store {
 }
 
 // Save 保存文件并返回公开访问 URL。
-func (s *Store) Save(input contract.StoreInput) (string, error) {
+func (s *Store) Save(input contract.StoreInput) (contract.SavedFile, error) {
 	directory := filepath.Join(s.root, input.Scene, input.Year, input.Month)
 	if err := os.MkdirAll(directory, 0o755); err != nil {
-		return "", err
+		return contract.SavedFile{}, err
 	}
 	path := filepath.Join(directory, input.Filename)
 	destination, err := os.Create(path)
 	if err != nil {
-		return "", err
+		return contract.SavedFile{}, err
 	}
 	if _, err := io.Copy(destination, input.Source); err != nil {
 		_ = destination.Close()
-		return "", err
+		return contract.SavedFile{}, err
 	}
 	if err := destination.Close(); err != nil {
-		return "", err
+		return contract.SavedFile{}, err
 	}
-	return fmt.Sprintf("/uploads/%s/%s/%s/%s", input.Scene, input.Year, input.Month, input.Filename), nil
+	return contract.SavedFile{URL: fmt.Sprintf("/uploads/%s/%s/%s/%s", input.Scene, input.Year, input.Month, input.Filename)}, nil
 }

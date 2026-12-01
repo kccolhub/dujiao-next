@@ -13,7 +13,7 @@ type uploadStores struct {
 	webDAV *webdavstore.Store
 }
 
-func (s uploadStores) Save(input uploadcontract.StoreInput) (string, error) {
+func (s uploadStores) Save(input uploadcontract.StoreInput) (uploadcontract.SavedFile, error) {
 	// The Telegram sender opens its attachments from disk.
 	if s.webDAV != nil && input.Scene != "telegram" && strings.HasPrefix(input.ContentType, "image/") {
 		return s.webDAV.Save(input)
@@ -26,11 +26,14 @@ type mediaFileStore struct {
 	webDAV *webdavstore.Store
 }
 
-func (s mediaFileStore) Remove(name string) error {
+func (s mediaFileStore) Remove(name, webDAVName string) error {
 	if s.webDAV != nil {
+		if webDAVName != "" {
+			return s.webDAV.RemoveByName(webDAVName)
+		}
 		if handled, err := s.webDAV.Remove(name); handled {
 			return err
 		}
 	}
-	return s.FileStore.Remove(name)
+	return s.FileStore.Remove(name, webDAVName)
 }

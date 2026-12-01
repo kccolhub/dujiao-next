@@ -29,6 +29,9 @@ func (Store) Open(name string) (io.ReadCloser, error) {
 }
 
 // Remove 删除文件。
-func (Store) Remove(name string) error {
+func (Store) Remove(name, webDAVName string) error {
+	if webDAVName != "" {
+		return fs.ErrNotExist
+	}
 	return os.Remove(name)
 }

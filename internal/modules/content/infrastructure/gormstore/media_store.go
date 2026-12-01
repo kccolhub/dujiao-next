@@ -3,11 +3,11 @@ package gormstore
 import (
 	"context"
 	"errors"
-	"github.com/dujiao-next/internal/persistence/gormutil"
 	"strings"
 
 	"github.com/dujiao-next/internal/modules/content/contract"
 	"github.com/dujiao-next/internal/modules/content/domain"
+	"github.com/dujiao-next/internal/persistence/gormutil"
 	"gorm.io/gorm"
 )
 
@@ -81,4 +81,25 @@ func (s *MediaStore) Delete(ctx context.Context, id uint) error {
 	return withContext(s.db, ctx).Model(&domain.Media{}).
 		Where("id = ? AND deleted_at IS NULL", id).
 		Update("deleted_at", s.db.NowFunc()).Error
+}
+
+// BackfillWebDAVNames saves transfer names for media created by the legacy WebDAV adapter.
+func (s *MediaStore) BackfillWebDAVNames(resolveName func(string) string) error {
+	var rows []domain.Media
+	return s.db.Select("id", "path").
+		Where("deleted_at IS NULL AND web_dav_name = ? AND path LIKE ?", "", "https://%").
+		FindInBatches(&rows, 200, func(tx *gorm.DB, _ int) error {
+			for _, media := range rows {
+				name := resolveName(media.Path)
+				if name == "" {
+					continue
+				}
+				if err := tx.Model(&domain.Media{}).
+					Where("id = ? AND path = ? AND deleted_at IS NULL AND web_dav_name = ?", media.ID, media.Path, "").
+					Update("web_dav_name", name).Error; err != nil {
+					return err
+				}
+			}
+			return nil
+		}).Error
 }

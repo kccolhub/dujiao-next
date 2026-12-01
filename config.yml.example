@@ -111,7 +111,7 @@ upload:
   max_height: 4096
   webdav:
     url: ""  # 可选。留空使用本地 uploads 目录。
-    public_url: ""  # WebDAV 账号根目录对应的公开 HTTPS 地址。
+    public_url: ""  # 旧 WebDAV 服务的可选 HTTPS 前缀。SFTPGo 返回图片地址时留空。
     username: ""
     password: ""  # 可通过 UPLOAD_WEBDAV_PASSWORD 注入。
 

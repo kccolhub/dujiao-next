@@ -156,7 +156,7 @@ func (s *Service) SaveFileWithMeta(file *multipart.FileHeader, scene string) (*c
 	now := time.Now()
 	year := now.Format("2006")
 	month := now.Format("01")
-	storedURL, err := s.store.Save(contract.StoreInput{
+	stored, err := s.store.Save(contract.StoreInput{
 		Source:      src,
 		Scene:       normalizedScene,
 		Year:        year,
@@ -170,12 +170,14 @@ func (s *Service) SaveFileWithMeta(file *multipart.FileHeader, scene string) (*c
 	}
 
 	return &contract.Result{
-		URL:      storedURL,
-		Filename: file.Filename,
-		MimeType: contentType,
-		Size:     file.Size,
-		Width:    imgWidth,
-		Height:   imgHeight,
+		URL:        stored.URL,
+		ObjectKey:  stored.ObjectKey,
+		WebDAVName: stored.WebDAVName,
+		Filename:   file.Filename,
+		MimeType:   contentType,
+		Size:       file.Size,
+		Width:      imgWidth,
+		Height:     imgHeight,
 	}, nil
 }
 

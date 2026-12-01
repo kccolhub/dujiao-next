@@ -12,7 +12,7 @@ import (
 func TestStoreSavesFileUnderConfiguredRoot(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "uploads")
 	store := New(root)
-	url, err := store.Save(contract.StoreInput{
+	saved, err := store.Save(contract.StoreInput{
 		Source:   bytes.NewBufferString("asset-content"),
 		Scene:    "common",
 		Year:     "2026",
@@ -22,8 +22,8 @@ func TestStoreSavesFileUnderConfiguredRoot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("save failed: %v", err)
 	}
-	if url != "/uploads/common/2026/07/asset.txt" {
-		t.Fatalf("public URL got %q", url)
+	if saved.URL != "/uploads/common/2026/07/asset.txt" {
+		t.Fatalf("public URL got %q", saved.URL)
 	}
 	data, err := os.ReadFile(filepath.Join(root, "common", "2026", "07", "asset.txt"))
 	if err != nil {

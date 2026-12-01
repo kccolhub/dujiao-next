@@ -18,12 +18,13 @@ import (
 
 // UploadResult 是 Media 用例记录上传元数据所需的最小输入。
 type UploadResult struct {
-	URL      string
-	Filename string
-	MimeType string
-	Size     int64
-	Width    int
-	Height   int
+	URL        string
+	WebDAVName string
+	Filename   string
+	MimeType   string
+	Size       int64
+	Width      int
+	Height     int
 }
 
 // MediaListQuery 描述素材列表查询。
@@ -67,14 +68,15 @@ func (s *MediaService) RecordMedia(ctx context.Context, result UploadResult, sce
 	}
 
 	media := &domain.Media{
-		Name:     filenameWithoutExtension(result.Filename),
-		Filename: result.Filename,
-		Path:     result.URL,
-		MimeType: result.MimeType,
-		Size:     result.Size,
-		Scene:    scene,
-		Width:    result.Width,
-		Height:   result.Height,
+		Name:       filenameWithoutExtension(result.Filename),
+		Filename:   result.Filename,
+		Path:       result.URL,
+		WebDAVName: result.WebDAVName,
+		MimeType:   result.MimeType,
+		Size:       result.Size,
+		Scene:      scene,
+		Width:      result.Width,
+		Height:     result.Height,
 	}
 	if err := s.store.Create(ctx, media); err != nil {
 		return nil, err
@@ -144,7 +146,7 @@ func (s *MediaService) Delete(ctx context.Context, id uint) error {
 	}
 
 	diskPath := strings.TrimPrefix(media.Path, "/")
-	if err := s.files.Remove(diskPath); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := s.files.Remove(diskPath, media.WebDAVName); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		s.warn("media_delete_file_failed", "id", id, "path", diskPath, "error", err)
 	}
 	return nil

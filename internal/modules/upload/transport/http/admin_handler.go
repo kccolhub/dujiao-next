@@ -59,12 +59,13 @@ func (h *AdminHandler) UploadFile(c *gin.Context) {
 
 	var mediaID uint
 	media, err := h.media.RecordMedia(c.Request.Context(), contentapp.UploadResult{
-		URL:      result.URL,
-		Filename: result.Filename,
-		MimeType: result.MimeType,
-		Size:     result.Size,
-		Width:    result.Width,
-		Height:   result.Height,
+		URL:        result.URL,
+		WebDAVName: result.WebDAVName,
+		Filename:   result.Filename,
+		MimeType:   result.MimeType,
+		Size:       result.Size,
+		Width:      result.Width,
+		Height:     result.Height,
 	}, scene)
 	if err != nil {
 		logger.Warnw("upload_record_media_failed", "error", err, "url", result.URL)
@@ -72,12 +73,16 @@ func (h *AdminHandler) UploadFile(c *gin.Context) {
 		mediaID = media.ID
 	}
 
-	response.Success(c, gin.H{
+	data := gin.H{
 		"url":      result.URL,
 		"filename": result.Filename,
 		"size":     result.Size,
 		"media_id": mediaID,
-	})
+	}
+	if result.ObjectKey != "" {
+		data["object_key"] = result.ObjectKey
+	}
+	response.Success(c, data)
 }
 
 func isUploadValidationError(err error) bool {
