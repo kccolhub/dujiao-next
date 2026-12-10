@@ -138,7 +138,6 @@ func TestRouteDomainFilesPreserveTrustBoundaries(t *testing.T) {
 				`middleware.AdminRBACMiddleware(c.AuthzService)`,
 				`middleware.AdminAPITokenAccess()`,
 				`systemtransport.RegisterAdminRoutes(authorized,`,
-				`adproxytransport.RegisterAdminRoutes(authorized,`,
 				`contenttransport.RegisterAdminRoutes(authorized, adminContentHandler)`,
 				`dashboardtransport.RegisterAdminRoutes(authorized, adminDashboardHandler)`,
 				`memberleveltransport.RegisterAdminRoutes(authorized, adminMemberLevelHandler)`,

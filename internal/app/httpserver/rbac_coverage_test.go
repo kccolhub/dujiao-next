@@ -93,7 +93,7 @@ func TestAllAdminRoutesCoveredByBuiltinRoles(t *testing.T) {
 	}
 }
 
-func TestAdminAPITokenAllowlistMatchesRegisteredRoutes(t *testing.T) {
+func TestRegisteredAdminRoutes(t *testing.T) {
 	originalDB, originalLog := gormdb.DB, logger.L
 	t.Cleanup(func() { gormdb.DB, logger.L = originalDB, originalLog })
 	logger.L = zap.NewNop()
@@ -113,11 +113,15 @@ func TestAdminAPITokenAllowlistMatchesRegisteredRoutes(t *testing.T) {
 	for _, route := range engine.Routes() {
 		registered[route.Method+" "+route.Path] = true
 	}
-	for _, route := range tokenapp.AllowedRoutes() {
-		if !registered[route] {
-			t.Errorf("admin API token allowlist refers to unregistered route %s", route)
+	t.Run("API token allowlist", func(t *testing.T) {
+		for _, route := range tokenapp.AllowedRoutes() {
+			require.Contains(t, registered, route)
 		}
-	}
+	})
+	t.Run("dashboard advertising routes removed", func(t *testing.T) {
+		require.NotContains(t, registered, "GET /api/v1/admin/ads/render/:slotCode")
+		require.NotContains(t, registered, "POST /api/v1/admin/ads/impression")
+	})
 }
 
 type adminRoute struct {
