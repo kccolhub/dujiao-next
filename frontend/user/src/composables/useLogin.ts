@@ -52,7 +52,7 @@ export function useLogin() {
     userAuthStore.challengeToken,
   )
   const step = ref<'password' | 'totp'>(
-    resumeGoogleRedirect2FAOnMount ? 'totp' : 'password',
+    (resumeGoogleRedirect2FAOnMount || (route.query.social2fa === '1' && userAuthStore.challengeToken)) ? 'totp' : 'password',
   )
   const totpMode = ref<'code' | 'recovery'>('code')
   const totpCode = ref('')
@@ -358,7 +358,7 @@ export function useLogin() {
   }
 
   const tryTelegramMiniAppLogin = async () => {
-    if (!isTelegramMiniApp.value || miniAppInitData.value === '' || miniAppLoginAttempted.value || attemptingMiniAppLogin.value) {
+    if (step.value === 'totp' || !isTelegramMiniApp.value || miniAppInitData.value === '' || miniAppLoginAttempted.value || attemptingMiniAppLogin.value) {
       return
     }
 
@@ -440,11 +440,13 @@ export function useLogin() {
       route.query.google2fa,
       userAuthStore.challengeToken,
     )
-    if (resumeTelegram2FA || resumeGoogle2FA) {
+    const resumeSocial2FA = route.query.social2fa === '1' && userAuthStore.challengeToken
+    if (resumeTelegram2FA || resumeGoogle2FA || resumeSocial2FA) {
       enter2FAStep()
       const nextQuery = { ...route.query }
       delete nextQuery.tg2fa
       delete nextQuery.google2fa
+      delete nextQuery.social2fa
       router.replace({ path: route.path, query: nextQuery })
     }
 

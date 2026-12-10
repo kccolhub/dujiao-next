@@ -15,6 +15,7 @@ import (
 	googleauthapp "github.com/dujiao-next/internal/modules/identity/googleauth/application"
 	userdomain "github.com/dujiao-next/internal/modules/identity/user/domain"
 	settingsapp "github.com/dujiao-next/internal/modules/settings/application"
+	"github.com/dujiao-next/internal/shared/loginemail"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -518,7 +519,7 @@ func (s *Service) hasUsableLoginAfterRemoval(
 }
 
 func hasUsableLocalPassword(user *userdomain.User) bool {
-	if user == nil || user.PasswordSetupRequired {
+	if user == nil || user.PasswordSetupRequired || loginemail.IsPlaceholder(user.Email) {
 		return false
 	}
 	_, err := bcrypt.Cost([]byte(strings.TrimSpace(user.PasswordHash)))
@@ -550,6 +551,8 @@ func (s *Service) isUsableExternalIdentity(identity *externalidentitydomain.Iden
 		return enabled &&
 			strings.TrimSpace(username) != "" &&
 			(mode == "widget" || mode == "oidc")
+	case constants.UserOAuthProviderQQ, constants.UserOAuthProviderWeChat:
+		return s.socialIdentityEnabled(identity.Provider, identity.ProviderUserID)
 	default:
 		// Unknown providers are not assumed to be a usable recovery method.
 		return false

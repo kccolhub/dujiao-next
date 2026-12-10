@@ -289,6 +289,8 @@ const (
 const (
 	UserOAuthProviderTelegram = "telegram"
 	UserOAuthProviderGoogle   = "google"
+	UserOAuthProviderQQ       = "qq"
+	UserOAuthProviderWeChat   = "wechat"
 )
 
 // 登录日志状态常量
@@ -328,6 +330,8 @@ const (
 	LoginLogSourceWeb      = "web"
 	LoginLogSourceTelegram = "telegram"
 	LoginLogSourceGoogle   = "google"
+	LoginLogSourceQQ       = UserOAuthProviderQQ
+	LoginLogSourceWeChat   = UserOAuthProviderWeChat
 )
 
 // 验证码用途常量

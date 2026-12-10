@@ -11,7 +11,7 @@ import (
 	settingsapp "github.com/dujiao-next/internal/modules/settings/application"
 	"github.com/dujiao-next/internal/queue"
 	"github.com/dujiao-next/internal/shared/jsonmap"
-	"github.com/dujiao-next/internal/telegramidentity"
+	"github.com/dujiao-next/internal/shared/loginemail"
 
 	"github.com/hibiken/asynq"
 	"gorm.io/gorm"
@@ -178,7 +178,7 @@ func (l *Lifecycle) EnqueueStatusEmail(orderID uint, status string) (bool, error
 	receiverEmail, err := l.resolveReceiverEmail(orderID)
 	if err == nil {
 		receiverEmail = strings.TrimSpace(receiverEmail)
-		if receiverEmail == "" || telegramidentity.IsPlaceholderEmail(receiverEmail) {
+		if receiverEmail == "" || loginemail.IsPlaceholder(receiverEmail) {
 			return true, nil
 		}
 	}

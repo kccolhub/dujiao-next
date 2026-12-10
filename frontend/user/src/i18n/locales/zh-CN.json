@@ -1050,6 +1050,29 @@
       "failed": "Telegram 登录失败，请重试",
       "backToLogin": "返回登录"
     },
+    "social": {
+      "signIn": {
+        "qq": "使用 QQ 登录",
+        "wechat": "使用微信扫码登录"
+      },
+      "provider": {
+        "qq": "QQ",
+        "wechat": "微信"
+      },
+      "processing": "正在处理授权…",
+      "failed": "授权失败，请重试。",
+      "invalid": "授权已过期、取消或无效，请重新发起。",
+      "back": "返回登录",
+      "backToSecurity": "返回安全设置",
+      "linkedAccounts": "第三方账号",
+      "linked": "已绑定",
+      "unlinked": "未绑定",
+      "link": "绑定",
+      "unlink": "解除绑定",
+      "linkSuccess": "已绑定账号。",
+      "unlinkSuccess": "已解除绑定。",
+      "loadFailed": "无法读取第三方账号的绑定状态。"
+    },
     "googleCallback": {
       "processing": "正在完成 Google 授权…",
       "failed": "Google 授权失败或已失效，请重试",

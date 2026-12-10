@@ -1102,6 +1102,29 @@
       "failed": "Telegram 登入失敗，請重試",
       "backToLogin": "返回登入"
     },
+    "social": {
+      "signIn": {
+        "qq": "使用 QQ 登入",
+        "wechat": "使用微信掃碼登入"
+      },
+      "provider": {
+        "qq": "QQ",
+        "wechat": "微信"
+      },
+      "processing": "正在處理授權…",
+      "failed": "授權失敗，請重試。",
+      "invalid": "授權已過期、取消或無效，請重新發起。",
+      "back": "返回登入",
+      "backToSecurity": "返回安全設定",
+      "linkedAccounts": "第三方帳號",
+      "linked": "已連結",
+      "unlinked": "未連結",
+      "link": "連結",
+      "unlink": "解除連結",
+      "linkSuccess": "已連結帳號。",
+      "unlinkSuccess": "已解除連結。",
+      "loadFailed": "無法讀取第三方帳號的連結狀態。"
+    },
     "googleCallback": {
       "processing": "正在完成 Google 授權…",
       "failed": "Google 授權失敗或已失效，請重試",

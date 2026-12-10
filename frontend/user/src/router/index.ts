@@ -324,6 +324,11 @@ const router = createRouter({
             component: templateView('auth/TelegramCallback', () => import('../views/auth/TelegramCallback.vue')),
         },
         {
+            path: '/auth/social/:provider(qq|wechat)/callback',
+            name: 'user-social-callback',
+            component: () => import('../views/auth/SocialCallback.vue'),
+        },
+        {
             path: GOOGLE_REDIRECT_FRONTEND_CALLBACK_PATH,
             name: 'user-google-callback',
             component: templateView('auth/GoogleCallback', () => import('../views/auth/GoogleCallback.vue')),

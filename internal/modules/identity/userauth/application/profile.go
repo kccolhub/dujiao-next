@@ -10,7 +10,7 @@ import (
 
 	"github.com/dujiao-next/internal/cache"
 	"github.com/dujiao-next/internal/constants"
-	"github.com/dujiao-next/internal/telegramidentity"
+	"github.com/dujiao-next/internal/shared/loginemail"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -251,7 +251,7 @@ func (s *Service) GetUserByID(id uint) (*userdomain.User, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := s.ensureTelegramVirtualEmailState(user); err != nil {
+	if err := s.ensurePlaceholderEmailState(user); err != nil {
 		return nil, err
 	}
 	return user, nil
@@ -262,10 +262,10 @@ func (s *Service) ResolveEmailChangeMode(user *userdomain.User) (string, error) 
 	if user == nil {
 		return EmailChangeModeChangeWithOldAndNew, nil
 	}
-	if err := s.ensureTelegramVirtualEmailState(user); err != nil {
+	if err := s.ensurePlaceholderEmailState(user); err != nil {
 		return "", err
 	}
-	if telegramidentity.IsPlaceholderEmail(user.Email) {
+	if loginemail.IsPlaceholder(user.Email) {
 		return EmailChangeModeBindOnly, nil
 	}
 	return EmailChangeModeChangeWithOldAndNew, nil
@@ -276,7 +276,7 @@ func (s *Service) ResolvePasswordChangeMode(user *userdomain.User) (string, erro
 	if user == nil {
 		return PasswordChangeModeChangeWithOld, nil
 	}
-	if err := s.ensureTelegramVirtualEmailState(user); err != nil {
+	if err := s.ensurePlaceholderEmailState(user); err != nil {
 		return "", err
 	}
 	if user.PasswordSetupRequired {
@@ -285,8 +285,8 @@ func (s *Service) ResolvePasswordChangeMode(user *userdomain.User) (string, erro
 	return PasswordChangeModeChangeWithOld, nil
 }
 
-func (s *Service) ensureTelegramVirtualEmailState(user *userdomain.User) error {
-	if user == nil || !telegramidentity.IsPlaceholderEmail(user.Email) {
+func (s *Service) ensurePlaceholderEmailState(user *userdomain.User) error {
+	if user == nil || !loginemail.IsPlaceholder(user.Email) {
 		return nil
 	}
 	updated := false

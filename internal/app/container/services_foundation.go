@@ -16,6 +16,8 @@ import (
 	googleauthapp "github.com/dujiao-next/internal/modules/identity/googleauth/application"
 	invitecodeapp "github.com/dujiao-next/internal/modules/identity/invitecode/application"
 	invitecodestore "github.com/dujiao-next/internal/modules/identity/invitecode/infrastructure/gormstore"
+	socialauthapp "github.com/dujiao-next/internal/modules/identity/socialauth/application"
+	socialauthcache "github.com/dujiao-next/internal/modules/identity/socialauth/infrastructure/cachestore"
 	telegramauthapp "github.com/dujiao-next/internal/modules/identity/telegramauth/application"
 	userauthapp "github.com/dujiao-next/internal/modules/identity/userauth/application"
 	userauthcachestore "github.com/dujiao-next/internal/modules/identity/userauth/infrastructure/cachestore"
@@ -114,6 +116,9 @@ func (c *Container) initIdentityAndCatalogServices() {
 	c.UserAuthService = userauthapp.NewService(c.Config, c.UserStore, c.ExternalIdentityStore, c.EmailVerificationStore, c.SettingService, c.EmailSender, c.TelegramAuthService)
 	c.UserAuthService.SetGoogleAuthService(c.GoogleAuthService)
 	c.UserAuthService.SetGoogleRedirectStore(userauthcachestore.NewGoogleRedirectStore())
+	if c.Config.Redis.Enabled {
+		c.UserAuthService.SetSocialOAuthService(socialauthapp.NewSocialOAuthService(c.Config.SocialAuth, socialauthcache.SocialOAuthStore{}))
+	}
 	c.UserAuthService.SetAuthUnitOfWork(userauthgormstore.New(gormdb.DB))
 	c.UserAuthService.SetEmailBrandResolver(c.EmailBrandResolver)
 	c.InviteCodeService = invitecodeapp.NewService(invitecodestore.New(gormdb.DB))

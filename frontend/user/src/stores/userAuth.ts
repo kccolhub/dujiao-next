@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { userAuthAPI } from '../api'
+import { socialAuthAPI, type SocialCallback, type SocialProvider } from '../api/socialAuth'
 
 export const useUserAuthStore = defineStore('user-auth', () => {
     const router = useRouter()
@@ -165,6 +166,16 @@ export const useUserAuthStore = defineStore('user-auth', () => {
         }
     }
 
+    const socialLogin = async (provider: SocialProvider, payload: SocialCallback) => {
+        loading.value = true
+        try {
+            const response = await socialAuthAPI.login(provider, payload)
+            return handleLoginResponse(response.data.data)
+        } finally {
+            loading.value = false
+        }
+    }
+
     const googleRedirectLogin = async () => {
         loading.value = true
         try {
@@ -239,6 +250,7 @@ export const useUserAuthStore = defineStore('user-auth', () => {
         telegramMiniAppLogin,
         googleLogin,
         googleRedirectLogin,
+        socialLogin,
         clearInviteTicket,
         completeInviteRegistration,
         forgotPassword,

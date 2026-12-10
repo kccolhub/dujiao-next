@@ -345,6 +345,8 @@ func resolvedChallengeLoginSource(claims *UserChallengeClaims) string {
 		return constants.LoginLogSourceGoogle
 	case constants.LoginLogSourceTelegram:
 		return constants.LoginLogSourceTelegram
+	case constants.LoginLogSourceQQ, constants.LoginLogSourceWeChat:
+		return claims.LoginSource
 	default:
 		return constants.LoginLogSourceWeb
 	}
