@@ -11,6 +11,7 @@ import (
 	googleauthapp "github.com/dujiao-next/internal/modules/identity/googleauth/application"
 	telegramauthapp "github.com/dujiao-next/internal/modules/identity/telegramauth/application"
 	userdomain "github.com/dujiao-next/internal/modules/identity/user/domain"
+	resellercontract "github.com/dujiao-next/internal/modules/reseller/contract"
 	settingsapp "github.com/dujiao-next/internal/modules/settings/application"
 	"github.com/dujiao-next/internal/telegramidentity"
 
@@ -118,9 +119,10 @@ func (s *Service) createUserInTransaction(ctx context.Context, user *userdomain.
 }
 
 type inviteTicketClaims struct {
-	Provider string                            `json:"provider"`
-	Google   *googleauthapp.VerifiedIdentity   `json:"google,omitempty"`
-	Telegram *telegramauthapp.IdentityVerified `json:"telegram,omitempty"`
+	Provider      string                            `json:"provider"`
+	SocialSubject string                            `json:"social_subject,omitempty"`
+	Google        *googleauthapp.VerifiedIdentity   `json:"google,omitempty"`
+	Telegram      *telegramauthapp.IdentityVerified `json:"telegram,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -199,6 +201,11 @@ func (s *Service) CompleteInviteRegistration(ctx context.Context, ticket, invite
 			return nil, ErrInviteTicketInvalid
 		}
 		return s.loginVerifiedTelegram(verified, inviteCode)
+	case isSocialProvider(claims.Provider) && claims.SocialSubject != "":
+		if tenant, ok := resellercontract.TenantFromContext(ctx); ok && (!tenant.IsMain || tenant.Unavailable) {
+			return nil, ErrInviteTicketInvalid
+		}
+		return s.loginVerifiedSocial(ctx, claims.Provider, claims.SocialSubject, inviteCode, true)
 	default:
 		return nil, ErrInviteTicketInvalid
 	}

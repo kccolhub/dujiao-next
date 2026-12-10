@@ -18,6 +18,7 @@ type Handlers struct {
 	Telegram     *userauthtransport.UserTelegramHandler
 	Google       *userauthtransport.UserGoogleHandler
 	Invite       *userauthtransport.UserInviteHandler
+	Social       *userauthtransport.UserSocialHandler
 }
 
 // New assembles user authentication transports at the application boundary.
@@ -66,6 +67,7 @@ func New(c *container.Container) Handlers {
 			userGoogleTransportAdapter{auth: c.UserAuthService},
 			recorder,
 		),
+		Social: userauthtransport.NewUserSocialHandler(userSocialAdapter{auth: c.UserAuthService}, recorder),
 		Invite: userauthtransport.NewUserInviteHandler(
 			userInviteTransportAdapter{auth: c.UserAuthService},
 			recorder,

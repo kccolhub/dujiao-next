@@ -72,6 +72,20 @@ google_auth:
   # 后者依赖已启用且可用的 Redis 7（一次性状态通过 GETDEL 消费）。
   client_id: ""
 
+# 商城主站的 QQ 和微信扫码登录。需要启用 Redis 6.2+ 保存一次性授权状态。
+# 测试和生产分别使用对应环境已登记的 HTTPS 回调。优先通过环境变量注入真实密钥。
+social_auth:
+  qq:
+    enabled: false
+    client_id: ""      # QQ 网站应用 App ID
+    client_secret: ""  # SOCIAL_AUTH_QQ_CLIENT_SECRET (QQ App Key)
+    redirect_uri: ""   # https://shop.example.com/auth/social/qq/callback
+  wechat:
+    enabled: false
+    client_id: ""      # 微信开放平台网站应用 AppID
+    client_secret: ""  # SOCIAL_AUTH_WECHAT_CLIENT_SECRET (微信 AppSecret)
+    redirect_uri: ""   # https://shop.example.com/auth/social/wechat/callback
+
 redis:
   enabled: true
   host: 127.0.0.1

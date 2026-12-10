@@ -7,7 +7,7 @@ import (
 	settingsapp "github.com/dujiao-next/internal/modules/settings/application"
 
 	"github.com/dujiao-next/internal/config"
-	"github.com/dujiao-next/internal/telegramidentity"
+	"github.com/dujiao-next/internal/shared/loginemail"
 )
 
 type receiverEmailResolver interface {
@@ -52,7 +52,7 @@ func EnqueueStatusEmailTaskIfEligible(
 		if receiverEmail == "" {
 			return true, nil
 		}
-		if telegramidentity.IsPlaceholderEmail(receiverEmail) {
+		if loginemail.IsPlaceholder(receiverEmail) {
 			return true, nil
 		}
 	}

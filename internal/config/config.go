@@ -24,6 +24,7 @@ type Config struct {
 	Bootstrap    BootstrapConfig    `mapstructure:"bootstrap"`
 	TelegramAuth TelegramAuthConfig `mapstructure:"telegram_auth"`
 	GoogleAuth   GoogleAuthConfig   `mapstructure:"google_auth"`
+	SocialAuth   SocialAuthConfig   `mapstructure:"social_auth"`
 	Redis        RedisConfig        `mapstructure:"redis"`
 	Queue        QueueConfig        `mapstructure:"queue"`
 	Upload       UploadConfig       `mapstructure:"upload"`
@@ -34,6 +35,19 @@ type Config struct {
 	Captcha      CaptchaConfig      `mapstructure:"captcha"`
 	Web          WebConfig          `mapstructure:"web"`
 	Reseller     ResellerConfig     `mapstructure:"reseller"`
+}
+
+// SocialAuthConfig configures the website OAuth applications for QQ and WeChat.
+type SocialAuthConfig struct {
+	QQ     SocialOAuthConfig `mapstructure:"qq"`
+	WeChat SocialOAuthConfig `mapstructure:"wechat"`
+}
+
+type SocialOAuthConfig struct {
+	Enabled      bool   `mapstructure:"enabled"`
+	ClientID     string `mapstructure:"client_id"`
+	ClientSecret string `mapstructure:"client_secret"`
+	RedirectURI  string `mapstructure:"redirect_uri"`
 }
 
 // AppConfig 应用级配置
@@ -370,6 +384,13 @@ func Load() *Config {
 	viper.SetDefault("telegram_auth.bot_token", "")
 	viper.SetDefault("telegram_auth.login_expire_seconds", 300)
 	viper.SetDefault("telegram_auth.replay_ttl_seconds", 300)
+	for _, provider := range []string{"qq", "wechat"} {
+		prefix := "social_auth." + provider + "."
+		viper.SetDefault(prefix+"enabled", false)
+		viper.SetDefault(prefix+"client_id", "")
+		viper.SetDefault(prefix+"client_secret", "")
+		viper.SetDefault(prefix+"redirect_uri", "")
+	}
 	viper.SetDefault("google_auth.enabled", false)
 	viper.SetDefault("google_auth.client_id", "")
 	viper.SetDefault("redis.enabled", true)

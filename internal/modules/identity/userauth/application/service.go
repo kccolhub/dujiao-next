@@ -6,7 +6,6 @@ import (
 	"crypto/subtle"
 	"errors"
 	"fmt"
-	"github.com/dujiao-next/internal/telegramidentity"
 	"math/big"
 	"net/mail"
 	"strings"
@@ -26,9 +25,12 @@ import (
 	emailverificationcontract "github.com/dujiao-next/internal/modules/identity/emailverification/contract"
 	emailverificationdomain "github.com/dujiao-next/internal/modules/identity/emailverification/domain"
 	externalidentitycontract "github.com/dujiao-next/internal/modules/identity/externalidentity/contract"
+	externalidentitydomain "github.com/dujiao-next/internal/modules/identity/externalidentity/domain"
 	googleauthapp "github.com/dujiao-next/internal/modules/identity/googleauth/application"
 	"github.com/dujiao-next/internal/modules/identity/jwttoken"
+	socialcontract "github.com/dujiao-next/internal/modules/identity/socialauth/contract"
 	"github.com/dujiao-next/internal/modules/identity/userauth/challenge"
+	"github.com/dujiao-next/internal/shared/loginemail"
 	"github.com/dujiao-next/internal/shared/mailbrand"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -50,7 +52,38 @@ type Service struct {
 	googleRedirectStore   GoogleRedirectStore
 	memberLevelSvc        MemberLevelAssigner
 	authUnitOfWork        AuthUnitOfWork
+	socialOAuth           socialcontract.Authorizer
 	inviteCodes           InviteCodeChecker
+}
+
+// VerificationEmailSender defines the only email capability required by user
+// authentication. Infrastructure implementations are supplied by composition.
+type VerificationEmailSender interface {
+	SendVerifyCode(toEmail, code, purpose, locale string, brand mailbrand.Brand) error
+}
+
+// AuthTransaction is the persistence surface required by cross-aggregate
+// authentication mutations. Implementations must execute every method on the
+// same database transaction.
+type AuthTransaction interface {
+	GetUserByEmail(email string) (*userdomain.User, error)
+	GetUserByIDForUpdate(userID uint) (*userdomain.User, error)
+	CreateUser(user *userdomain.User) error
+	// ConsumeInviteCode 原子核销一次邀请码，返回其 ID；不存在或不可用时返回 0。
+	ConsumeInviteCode(code string, now time.Time) (uint, error)
+	UpdateUser(user *userdomain.User) error
+	GetIdentityByProviderUserID(provider, providerUserID string) (*externalidentitydomain.Identity, error)
+	GetIdentityByUserProvider(userID uint, provider string) (*externalidentitydomain.Identity, error)
+	ListIdentitiesByUserID(userID uint) ([]externalidentitydomain.Identity, error)
+	CreateIdentity(identity *externalidentitydomain.Identity) error
+	UpdateIdentity(identity *externalidentitydomain.Identity) error
+	DeleteIdentityByID(identityID uint) error
+}
+
+// AuthUnitOfWork provides the atomic boundary shared by users and external
+// identities. The callback is committed only when it returns nil.
+type AuthUnitOfWork interface {
+	WithinTransaction(ctx context.Context, fn func(AuthTransaction) error) error
 }
 
 type MemberLevelAssigner interface {
@@ -461,6 +494,10 @@ func normalizeLoginSource(source string) string {
 		return constants.LoginLogSourceGoogle
 	case constants.LoginLogSourceTelegram:
 		return constants.LoginLogSourceTelegram
+	case constants.LoginLogSourceQQ:
+		return constants.LoginLogSourceQQ
+	case constants.LoginLogSourceWeChat:
+		return constants.LoginLogSourceWeChat
 	default:
 		return constants.LoginLogSourceWeb
 	}
@@ -615,7 +652,7 @@ func normalizeUserSuppliedEmail(email string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if telegramidentity.IsPlaceholderEmail(normalized) {
+	if loginemail.IsPlaceholder(normalized) {
 		return "", ErrInvalidEmail
 	}
 	return normalized, nil

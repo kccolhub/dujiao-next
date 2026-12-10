@@ -61,6 +61,8 @@
         @unbind="handleUnbindGoogle"
       />
 
+      <SocialBindingSection />
+
       <EmailChangeForm
         :current-email-display="currentEmailDisplay"
         :requires-old-email-code="requiresOldEmailCode"
@@ -97,6 +99,7 @@
 </template>
 
 <script setup lang="ts">
+import SocialBindingSection from '../../components/personal/SocialBindingSection.vue'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'

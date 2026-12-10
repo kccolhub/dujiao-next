@@ -148,3 +148,16 @@ func RegisterUserGoogleRoutes(user gin.IRoutes, handler *UserGoogleHandler, bind
 	user.POST("/me/google/redirect/exchange", handler.ExchangeGoogleRedirectBind)
 	user.DELETE("/me/google/unbind", handler.UnbindMyGoogle)
 }
+
+func RegisterUserSocialAuthRoutes(auth gin.IRoutes, handler *UserSocialHandler, rateLimit gin.HandlerFunc) {
+	auth.GET("/social/providers", handler.providers)
+	auth.POST("/social/:provider/start", rateLimit, handler.startLogin)
+	auth.POST("/social/:provider/callback", rateLimit, handler.login)
+}
+
+func RegisterUserSocialBindingRoutes(user gin.IRoutes, handler *UserSocialHandler, rateLimit gin.HandlerFunc) {
+	user.GET("/me/social/:provider", handler.binding)
+	user.POST("/me/social/:provider/start", rateLimit, handler.startBind)
+	user.POST("/me/social/:provider/callback", rateLimit, handler.bind)
+	user.DELETE("/me/social/:provider", rateLimit, handler.unbind)
+}

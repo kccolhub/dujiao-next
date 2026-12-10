@@ -218,6 +218,8 @@
             </div>
           </div>
 
+          <SocialLoginButtons :disabled="userAuthStore.loading" />
+
           <div v-if="showTelegramMiniAppEntry" class="space-y-2 pt-1">
             <p class="text-center text-xs text-muted-foreground">{{ t('auth.login.telegramMiniAppEntryHint') }}</p>
             <Button type="button" variant="secondary" class="h-11 w-full rounded-[11px] font-semibold" @click="openTelegramMiniAppEntry">
@@ -244,6 +246,7 @@ import { ChevronLeft, Eye, EyeOff, Lock, LogIn, Mail, ShieldCheck } from 'lucide
 import ImageCaptcha from '../../../components/captcha/ImageCaptcha.vue'
 import TurnstileCaptcha from '../../../components/captcha/TurnstileCaptcha.vue'
 import FormField from '../../../components/FormField.vue'
+import SocialLoginButtons from '../../../components/auth/SocialLoginButtons.vue'
 import GoogleIdentityButton from '../../../components/auth/GoogleIdentityButton.vue'
 import InviteCodeDialog from '../../../components/InviteCodeDialog.vue'
 import { Alert, AlertDescription } from '@/components/ui/alert'

@@ -1102,6 +1102,29 @@
       "failed": "Telegram login failed, please try again.",
       "backToLogin": "Back to login"
     },
+    "social": {
+      "signIn": {
+        "qq": "Sign in with QQ",
+        "wechat": "Sign in with WeChat"
+      },
+      "provider": {
+        "qq": "QQ",
+        "wechat": "WeChat"
+      },
+      "processing": "Processing authorization…",
+      "failed": "Authorization failed. Try again.",
+      "invalid": "Authorization expired, was canceled, or is invalid. Start again.",
+      "back": "Back to sign-in",
+      "backToSecurity": "Back to security settings",
+      "linkedAccounts": "External accounts",
+      "linked": "Linked",
+      "unlinked": "Not linked",
+      "link": "Link",
+      "unlink": "Unlink",
+      "linkSuccess": "Account linked.",
+      "unlinkSuccess": "Account unlinked.",
+      "loadFailed": "Could not load linked accounts."
+    },
     "googleCallback": {
       "processing": "Completing Google authorization…",
       "failed": "Google authorization failed or expired. Please try again.",

@@ -21,6 +21,7 @@ import (
 	auditlogapp "github.com/dujiao-next/internal/modules/auditlog/application"
 	externalidentitydomain "github.com/dujiao-next/internal/modules/identity/externalidentity/domain"
 	googleauthapp "github.com/dujiao-next/internal/modules/identity/googleauth/application"
+	socialcontract "github.com/dujiao-next/internal/modules/identity/socialauth/contract"
 	telegramauthapp "github.com/dujiao-next/internal/modules/identity/telegramauth/application"
 	userauthapp "github.com/dujiao-next/internal/modules/identity/userauth/application"
 	"github.com/dujiao-next/internal/modules/identity/userauth/challenge"
@@ -647,6 +648,11 @@ func mapUserAuthTransportError(err error) error {
 		{googleauthapp.ErrGoogleJWKSUnavailable, userauthtransport.ErrGoogleJWKSUnavailable},
 		{userauthapp.ErrUserOAuthIdentityExists, userauthtransport.ErrUserOAuthIdentityExists},
 		{userauthapp.ErrUserOAuthAlreadyBound, userauthtransport.ErrUserOAuthAlreadyBound},
+		{socialcontract.ErrDisabled, userauthtransport.ErrSocialOAuthDisabled},
+		{socialcontract.ErrInvalid, userauthtransport.ErrSocialOAuthInvalid},
+		{socialcontract.ErrProvider, userauthtransport.ErrSocialOAuthProvider},
+		{userauthapp.ErrSocialOAuthEmail, userauthtransport.ErrSocialOAuthEmail},
+		{userauthapp.ErrSocialOAuthUnbindLocked, userauthtransport.ErrSocialOAuthUnbindLocked},
 		{userauthapp.ErrUserOAuthNotBound, userauthtransport.ErrUserOAuthNotBound},
 		{userauthapp.ErrTelegramUnbindRequiresEmail, userauthtransport.ErrTelegramUnbindRequiresEmail},
 		{userauthapp.ErrGoogleAutoLinkForbidden, userauthtransport.ErrGoogleAutoLinkForbidden},
@@ -677,4 +683,38 @@ func mapUserAuthTransportError(err error) error {
 		}
 	}
 	return err
+}
+
+type userSocialAdapter struct {
+	auth *userauthapp.Service
+}
+
+func (a userSocialAdapter) Providers() map[string]string {
+	return a.auth.SocialOAuthProviders()
+}
+
+func (a userSocialAdapter) Start(ctx context.Context, provider, origin, verifier string, userID uint) (string, error) {
+	authURL, err := a.auth.StartSocialOAuth(ctx, provider, origin, verifier, userID)
+	return authURL, mapUserAuthTransportError(err)
+}
+
+func (a userSocialAdapter) Login(ctx context.Context, callback userauthtransport.SocialOAuthCallback) (*userauthtransport.AuthLoginResult, error) {
+	result, err := a.auth.LoginWithSocialOAuth(ctx, userauthapp.SocialOAuthCallback(callback))
+	if err != nil {
+		return nil, mapUserAuthTransportError(err)
+	}
+	return toUserAuthTransportLoginResult(ctx, a.auth, result)
+}
+
+func (a userSocialAdapter) Bind(ctx context.Context, userID uint, callback userauthtransport.SocialOAuthCallback) error {
+	return mapUserAuthTransportError(a.auth.BindSocialOAuth(ctx, userID, userauthapp.SocialOAuthCallback(callback)))
+}
+
+func (a userSocialAdapter) Binding(userID uint, provider string) (userauthtransport.SocialOAuthBinding, error) {
+	result, err := a.auth.GetSocialOAuthBinding(userID, provider)
+	return userauthtransport.SocialOAuthBinding(result), mapUserAuthTransportError(err)
+}
+
+func (a userSocialAdapter) Unbind(userID uint, provider string) error {
+	return mapUserAuthTransportError(a.auth.UnbindSocialOAuth(userID, provider))
 }

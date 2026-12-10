@@ -12,8 +12,8 @@ import (
 	"github.com/dujiao-next/internal/logger"
 	"github.com/dujiao-next/internal/queue"
 	"github.com/dujiao-next/internal/shared/jsonmap"
+	"github.com/dujiao-next/internal/shared/loginemail"
 	"github.com/dujiao-next/internal/shared/mailbrand"
-	"github.com/dujiao-next/internal/telegramidentity"
 	"github.com/hibiken/asynq"
 
 	fulfillmentapp "github.com/dujiao-next/internal/modules/fulfillment/application"
@@ -109,7 +109,7 @@ func (c *Consumer) handleOrderStatusEmail(ctx context.Context, task *asynq.Task)
 		logger.Debugw("worker_order_status_email_skip_empty_receiver", "order_id", order.ID, "order_no", order.OrderNo)
 		return nil
 	}
-	if telegramidentity.IsPlaceholderEmail(receiverEmail) {
+	if loginemail.IsPlaceholder(receiverEmail) {
 		logger.Debugw("worker_order_status_email_skip_placeholder_receiver", "order_id", order.ID, "order_no", order.OrderNo)
 		return nil
 	}
@@ -254,7 +254,7 @@ func (c *Consumer) handleWalletRechargeRefundEmail(ctx context.Context, task *as
 		return err
 	}
 	receiver := strings.TrimSpace(user.Email)
-	if receiver == "" || telegramidentity.IsPlaceholderEmail(receiver) {
+	if receiver == "" || loginemail.IsPlaceholder(receiver) {
 		return nil
 	}
 	sender := c.resolveStatusEmailSender()
