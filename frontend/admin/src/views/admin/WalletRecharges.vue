@@ -15,7 +15,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { paymentStatusClass, paymentStatusLabel, rechargeStatusClass, rechargeStatusLabel } from '@/utils/status'
 import { formatDate, toRFC3339 } from '@/utils/format'
 import { providerTypeLabel as providerTypeLabelMap, channelTypeLabel as channelTypeLabelMap } from '@/utils/paymentChannelDisplay'
-import ComplianceGuardWrapper from '@/components/ComplianceGuardWrapper.vue'
 import { adminUrl } from '@/utils/adminBase'
 
 const { t } = useI18n()
@@ -113,7 +112,6 @@ onMounted(() => {
 </script>
 
 <template>
-  <ComplianceGuardWrapper>
   <div class="space-y-6">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <h1 class="text-2xl font-semibold">{{ t('admin.walletRecharges.title') }}</h1>
@@ -305,7 +303,6 @@ onMounted(() => {
         @change-page-size="changePageSize"
       />
     </div>
+    <RechargeDetailDialog v-model="detailOpen" :recharge="selectedRecharge" @updated="refresh" />
   </div>
-  <RechargeDetailDialog v-model="detailOpen" :recharge="selectedRecharge" @updated="refresh" />
-  </ComplianceGuardWrapper>
 </template>

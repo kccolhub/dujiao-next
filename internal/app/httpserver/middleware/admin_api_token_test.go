@@ -14,7 +14,6 @@ import (
 	auditapp "github.com/dujiao-next/internal/modules/auditlog/application"
 	auditdomain "github.com/dujiao-next/internal/modules/auditlog/domain"
 	auditstore "github.com/dujiao-next/internal/modules/auditlog/infrastructure/gormstore"
-	complianceapp "github.com/dujiao-next/internal/modules/compliance/application"
 	admindomain "github.com/dujiao-next/internal/modules/identity/admin/domain"
 	adminstore "github.com/dujiao-next/internal/modules/identity/admin/infrastructure/gormstore"
 	tokenapp "github.com/dujiao-next/internal/modules/identity/adminapitoken/application"
@@ -22,7 +21,6 @@ import (
 	tokenstore "github.com/dujiao-next/internal/modules/identity/adminapitoken/infrastructure/gormstore"
 	tokenhttp "github.com/dujiao-next/internal/modules/identity/adminapitoken/transport/http"
 	adminauthapp "github.com/dujiao-next/internal/modules/identity/adminauth/application"
-	settingsstore "github.com/dujiao-next/internal/modules/settings/infrastructure/gormstore"
 	"github.com/dujiao-next/internal/platform/http/response"
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
@@ -32,14 +30,13 @@ import (
 )
 
 type tokenFixture struct {
-	db         *gorm.DB
-	service    *tokenapp.Service
-	authz      *authz.Service
-	admin      *admindomain.Admin
-	audit      *auditapp.AuthzService
-	admins     *adminstore.Store
-	compliance *complianceapp.Service
-	events     []tokenhttp.AuditEvent
+	db      *gorm.DB
+	service *tokenapp.Service
+	authz   *authz.Service
+	admin   *admindomain.Admin
+	audit   *auditapp.AuthzService
+	admins  *adminstore.Store
+	events  []tokenhttp.AuditEvent
 }
 
 func setupTokenMiddleware(t *testing.T) *tokenFixture {
@@ -51,7 +48,7 @@ func setupTokenMiddleware(t *testing.T) *tokenFixture {
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
 	t.Cleanup(func() { _ = sqlDB.Close() })
-	require.NoError(t, db.AutoMigrate(&admindomain.Admin{}, &tokendomain.Token{}, &auditdomain.AuthzAuditLog{}, &settingsstore.SettingRecord{}))
+	require.NoError(t, db.AutoMigrate(&admindomain.Admin{}, &tokendomain.Token{}, &auditdomain.AuthzAuditLog{}))
 	admins := adminstore.New(db)
 	admin := &admindomain.Admin{Username: "machine", PasswordHash: "hash"}
 	require.NoError(t, admins.Create(admin))
@@ -62,8 +59,7 @@ func setupTokenMiddleware(t *testing.T) *tokenFixture {
 	return &tokenFixture{
 		db: db, service: tokenapp.NewService(tokenstore.New(db), admins),
 		authz: rbac, admin: admin, admins: admins,
-		audit:      auditapp.NewAuthzService(auditstore.NewAuthzStore(db)),
-		compliance: complianceapp.NewService(settingsstore.New(db)),
+		audit: auditapp.NewAuthzService(auditstore.NewAuthzStore(db)),
 	}
 }
 
@@ -82,7 +78,7 @@ func (f *tokenFixture) router(maxRequests int) *gin.Engine {
 		JWTAuthMiddleware("test", f.admins, AdminAPITokenAuthentication(f.service, f.audit)),
 		AdminAPITokenRateLimit(nil, config.AdminAPIRateLimitConfig{WindowSeconds: 60, MaxRequests: maxRequests}, true),
 		AdminRBACMiddleware(f.authz),
-		AdminAPITokenAccess(f.compliance),
+		AdminAPITokenAccess(),
 	)
 	pass := func(c *gin.Context) { response.Success(c, gin.H{"reached": true}) }
 	for _, path := range []string{
@@ -217,22 +213,11 @@ func TestAPITokenCannotAccessSensitiveOrUnlistedRoutes(t *testing.T) {
 	}
 }
 
-func TestAPITokenFinancialWritesRequireComplianceAndCurrentRBAC(t *testing.T) {
+func TestAPITokenFinancialWritesRequireCurrentRBAC(t *testing.T) {
 	f := setupTokenMiddleware(t)
 	_, secret := f.mint(t)
 	r := f.router(100)
 	paths := []string{"/orders/1/refund-to-wallet", "/orders/1/manual-refund", "/orders/1/manual-confirm-payment", "/users/1/wallet/adjust"}
-	for _, path := range paths {
-		rec := tokenRequest(r, "POST", "/api/v1/admin"+path, secret)
-		require.Contains(t, rec.Body.String(), "compliance_required_by_super_admin")
-		require.NotContains(t, rec.Body.String(), `"reached":true`)
-	}
-	require.NoError(t, f.compliance.Acknowledge(complianceapp.AcknowledgeCommand{
-		Segment1: "我已阅读并理解上述合规声明提醒",
-		Segment2: "知悉相关法律风险",
-		Segment3: "并确认自行承担部署运营和收费行为产生的法律责任",
-		AdminID:  1, Username: "admin",
-	}))
 	for _, path := range paths {
 		rec := tokenRequest(r, "POST", "/api/v1/admin"+path, secret)
 		require.Contains(t, rec.Body.String(), `"reached":true`)

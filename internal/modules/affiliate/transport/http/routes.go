@@ -24,7 +24,7 @@ func RegisterAdminRoutes(admin gin.IRoutes, handler *AdminHandler) {
 	admin.PATCH("/affiliates/users/batch-status", handler.BatchUpdateAffiliateUserStatus)
 }
 
-// RegisterAdminFinanceRoutes 注册后台推广财务审核路由（需支付合规）。
+// RegisterAdminFinanceRoutes 注册后台推广财务审核路由。
 func RegisterAdminFinanceRoutes(admin gin.IRoutes, handler *AdminHandler) {
 	admin.GET("/affiliates/commissions", handler.ListAffiliateCommissions)
 	admin.GET("/affiliates/withdraws", handler.ListAffiliateWithdraws)

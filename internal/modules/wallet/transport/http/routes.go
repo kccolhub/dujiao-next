@@ -17,18 +17,18 @@ func RegisterUserRoutes(user gin.IRoutes, handler *UserHandler) {
 	user.POST("/wallet/recharge/payments/:id/capture", handler.CaptureRechargePayment)
 }
 
-// RegisterAdminRoutes 注册后台钱包端点（须挂在 paymentProtected 分组）。
-func RegisterAdminRoutes(paymentProtected gin.IRoutes, handler *AdminHandler) {
-	if paymentProtected == nil || handler == nil {
+// RegisterAdminRoutes 注册后台钱包端点。
+func RegisterAdminRoutes(admin gin.IRoutes, handler *AdminHandler) {
+	if admin == nil || handler == nil {
 		panic("wallet admin routes: required dependency is nil")
 	}
-	paymentProtected.GET("/users/:id/wallet", handler.GetUserWallet)
-	paymentProtected.GET("/users/:id/wallet/transactions", handler.GetUserTransactions)
-	paymentProtected.POST("/users/:id/wallet/adjust", handler.AdjustUserWallet)
-	paymentProtected.GET("/wallet/recharges", handler.GetRecharges)
-	paymentProtected.GET("/wallet/recharges/:id", handler.GetRechargeDetail)
-	paymentProtected.POST("/wallet/recharges/:id/manual-confirm-payment", handler.ConfirmRecharge)
-	paymentProtected.POST("/wallet/recharges/:id/manual-refund", handler.RefundRecharge)
+	admin.GET("/users/:id/wallet", handler.GetUserWallet)
+	admin.GET("/users/:id/wallet/transactions", handler.GetUserTransactions)
+	admin.POST("/users/:id/wallet/adjust", handler.AdjustUserWallet)
+	admin.GET("/wallet/recharges", handler.GetRecharges)
+	admin.GET("/wallet/recharges/:id", handler.GetRechargeDetail)
+	admin.POST("/wallet/recharges/:id/manual-confirm-payment", handler.ConfirmRecharge)
+	admin.POST("/wallet/recharges/:id/manual-refund", handler.RefundRecharge)
 }
 
 // RegisterChannelRoutes 注册渠道钱包端点。

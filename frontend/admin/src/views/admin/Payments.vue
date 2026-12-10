@@ -17,7 +17,6 @@ import ListPagination from '@/components/ListPagination.vue'
 import { useListRefresh, type ListFetchOptions } from '@/composables/useListRefresh'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { paymentExceptionLabel, paymentStatusClass, paymentStatusLabel } from '@/utils/status'
-import ComplianceGuardWrapper from '@/components/ComplianceGuardWrapper.vue'
 import { copyText } from '@/utils/clipboard'
 import { formatDate, toRFC3339 } from '@/utils/format'
 import { adminUrl } from '@/utils/adminBase'
@@ -356,7 +355,6 @@ watch(
 </script>
 
 <template>
-  <ComplianceGuardWrapper>
   <div class="space-y-6">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <h1 class="text-2xl font-semibold">{{ t('admin.payments.title') }}</h1>
@@ -714,7 +712,6 @@ watch(
       </DialogScrollContent>
     </Dialog>
   </div>
-  </ComplianceGuardWrapper>
 </template>
 
 <style scoped>

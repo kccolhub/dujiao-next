@@ -23,7 +23,6 @@ func BuiltinRoleSeeds() []RoleSeed {
 				{Object: "/admin/dashboard/trends", Action: "GET"},
 				{Object: "/admin/dashboard/rankings", Action: "GET"},
 				{Object: "/admin/dashboard/inventory-alerts", Action: "GET"},
-				{Object: "/admin/compliance/status", Action: "GET"},
 				{Object: "/admin/authz/me", Action: "GET"},
 				{Object: "/admin/2fa/status", Action: "GET"},
 				{Object: "/admin/ads/render/:slotCode", Action: "GET"},
@@ -288,8 +287,6 @@ func BuiltinRoleSeeds() []RoleSeed {
 				{Object: "/admin/telegram-bot/broadcasts", Action: "*"},
 				{Object: "/admin/telegram-bot/broadcasts/:id", Action: "GET"},
 				{Object: "/admin/telegram-bot/users", Action: "GET"},
-				// 合规声明
-				{Object: "/admin/compliance/acknowledge", Action: "POST"},
 				{Object: "/admin/resellers/profiles/:id/disable", Action: "POST"},
 				{Object: "/admin/resellers/profiles/:id/restore", Action: "POST"},
 				{Object: "/admin/resellers/domains/:id/disable", Action: "POST"},

@@ -35,7 +35,7 @@ import (
 //
 // 实现：静态扫描 routes_admin*.go、internal/modules/**/routes.go
 // 以及 internal/platform/http/**/routes.go，
-// 提取 admin/authorized/paymentProtected.METHOD("/path", ...) 调用，
+// 提取 admin/authorized.METHOD("/path", ...) 调用，
 // 与 builtin role seeds 用 keyMatch2 比对（与运行时 Casbin 模型一致）。
 func TestAllAdminRoutesCoveredByBuiltinRoles(t *testing.T) {
 	routes, err := extractAdminRoutesFromSource()
@@ -134,9 +134,8 @@ var adminRouteMethods = map[string]struct{}{
 }
 
 var adminRouteReceivers = map[string]struct{}{
-	"admin":            {},
-	"authorized":       {},
-	"paymentProtected": {},
+	"admin":      {},
+	"authorized": {},
 }
 
 var publicAdminRoutes = map[string]struct{}{

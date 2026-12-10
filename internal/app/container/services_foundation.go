@@ -10,7 +10,6 @@ import (
 	affiliateapp "github.com/dujiao-next/internal/modules/affiliate/application"
 	captchaapp "github.com/dujiao-next/internal/modules/captcha/application"
 	captchaturnstile "github.com/dujiao-next/internal/modules/captcha/infrastructure/turnstile"
-	complianceapp "github.com/dujiao-next/internal/modules/compliance/application"
 	adminauthapp "github.com/dujiao-next/internal/modules/identity/adminauth/application"
 	admintotpapp "github.com/dujiao-next/internal/modules/identity/adminauth/totp/application"
 	googleauthapp "github.com/dujiao-next/internal/modules/identity/googleauth/application"
@@ -32,7 +31,7 @@ import (
 	"github.com/dujiao-next/internal/platform/database/gormdb"
 )
 
-// initPolicyAndSettingServices 装配授权、动态设置、分销商基础能力与合规服务。
+// initPolicyAndSettingServices 装配授权、动态设置、分销商基础能力。
 func (c *Container) initPolicyAndSettingServices() {
 	authzService, err := authz.NewService(gormdb.DB)
 	if err != nil {
@@ -60,7 +59,6 @@ func (c *Container) initPolicyAndSettingServices() {
 	)
 	c.ResellerOrderService = reseller.NewOrderQueryService(c.ResellerStore)
 	c.ResellerOperationsService = reseller.NewOperationsService(c.ResellerStore)
-	c.ComplianceService = complianceapp.NewService(c.SettingRepo)
 }
 
 // loadRuntimeSettings 用数据库设置覆盖启动配置中的可动态配置项。

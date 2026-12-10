@@ -16,7 +16,6 @@ import (
 	mappinghttp "github.com/dujiao-next/internal/modules/catalog/mapping/transport/http"
 	producthttp "github.com/dujiao-next/internal/modules/catalog/product/transport/http"
 	channelclienthttp "github.com/dujiao-next/internal/modules/channelclient/transport/http"
-	compliancetransport "github.com/dujiao-next/internal/modules/compliance/transport/http"
 	contenttransport "github.com/dujiao-next/internal/modules/content/transport/http"
 	coupontransport "github.com/dujiao-next/internal/modules/coupon/transport/http"
 	dashboardtransport "github.com/dujiao-next/internal/modules/dashboard/transport/http"
@@ -99,14 +98,8 @@ func registerAdminRoutes(
 		middleware.AdminAPITokenAuthentication(c.AdminAPITokenService, c.AuthzAuditService)),
 		middleware.AdminAPITokenRateLimit(redisClient, cfg.Security.AdminAPIRateLimit, true),
 		middleware.AdminRBACMiddleware(c.AuthzService),
-		middleware.AdminAPITokenAccess(c.ComplianceService),
+		middleware.AdminAPITokenAccess(),
 	)
-	// 支付/财务相关受保护子组：未确认合规声明时拦截
-	// 注：admin.Use(...) 已 mutate admin 自身，新 Group 继承 JWT + RBAC 中间件
-	paymentProtected := admin.Group("", middleware.PaymentComplianceRequired(c.ComplianceService))
-
-	// 合规声明
-	compliancetransport.RegisterAdminRoutes(authorized, compliancetransport.NewAdminHandler(c.ComplianceService))
 
 	// 仪表盘
 	dashboardtransport.RegisterAdminRoutes(authorized, adminDashboardHandler)
@@ -139,14 +132,14 @@ func registerAdminRoutes(
 	// 推广返利
 	adminAffiliateHandler := affiliatebootstrap.NewAdminHandler(c)
 	affiliatetransport.RegisterAdminRoutes(authorized, adminAffiliateHandler)
-	affiliatetransport.RegisterAdminFinanceRoutes(paymentProtected, adminAffiliateHandler)
+	affiliatetransport.RegisterAdminFinanceRoutes(authorized, adminAffiliateHandler)
 	resellertransport.RegisterOperationsOverviewRoutes(authorized, adminResellerOperationsHandler)
 	resellertransport.RegisterManagementRoutes(authorized, adminResellerManagementHandler)
 	resellertransport.RegisterProfileDetailRoutes(authorized, adminResellerProfileDetailHandler)
 	resellertransport.RegisterSiteConfigRoutes(authorized, adminResellerSiteConfigHandler)
 	resellertransport.RegisterProductSettingRoutes(authorized, adminResellerProductSettingHandler)
-	resellertransport.RegisterOperationsFinanceRoutes(paymentProtected, adminResellerOperationsHandler)
-	resellertransport.RegisterFinanceRoutes(paymentProtected, adminResellerFinanceHandler)
+	resellertransport.RegisterOperationsFinanceRoutes(authorized, adminResellerOperationsHandler)
+	resellertransport.RegisterFinanceRoutes(authorized, adminResellerFinanceHandler)
 
 	// 权限管理
 	adminauthztransport.RegisterAdminRoutes(authorized, adminAuthzHandler)
@@ -176,12 +169,12 @@ func registerAdminRoutes(
 	memberleveltransport.RegisterAdminRoutes(authorized, adminMemberLevelHandler)
 
 	// 支付渠道与支付记录
-	paymenttransport.RegisterAdminChannelRoutes(paymentProtected, adminPaymentChannelHandler)
-	paymenttransport.RegisterAdminRoutes(paymentProtected, adminPaymentHandler)
+	paymenttransport.RegisterAdminChannelRoutes(authorized, adminPaymentChannelHandler)
+	paymenttransport.RegisterAdminRoutes(authorized, adminPaymentHandler)
 
 	// 用户管理
 	adminusertransport.RegisterAdminRoutes(authorized, adminUserHandler)
-	wallettransport.RegisterAdminRoutes(paymentProtected, adminWalletHandler)
+	wallettransport.RegisterAdminRoutes(authorized, adminWalletHandler)
 	adminauthtransport.RegisterAdminUser2FARoutes(authorized, adminUser2FAHandler)
 
 	// API 凭证审核管理
@@ -200,7 +193,7 @@ func registerAdminRoutes(
 	procurementtransport.RegisterAdminRoutes(authorized, adminProcurementHandler)
 
 	// 对账管理
-	reconciliationtransport.RegisterAdminRoutes(paymentProtected, reconciliationtransport.NewAdminHandler(c.ReconciliationService))
+	reconciliationtransport.RegisterAdminRoutes(authorized, reconciliationtransport.NewAdminHandler(c.ReconciliationService))
 
 	// 渠道客户端管理
 	channelclienthttp.RegisterAdminRoutes(authorized, channelclienthttp.NewAdminHandler(c.ChannelClientService))

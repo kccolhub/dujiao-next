@@ -2,30 +2,21 @@ package adminapitokenapp
 
 // RouteAccess accepts registered Gin route templates, never raw request paths
 // or wildcard matches. New routes and methods are denied until reviewed here.
-// The second result marks money-changing operations requiring the existing
-// payment-compliance guard in addition to the owner's current RBAC permissions.
-func RouteAccess(method, route string) (allowed, financial bool) {
-	key := method + " " + route
-	if _, ok := financialRoutes[key]; ok {
-		return true, true
-	}
-	_, ok := businessRoutes[key]
-	return ok, false
+func RouteAccess(method, route string) bool {
+	_, ok := allowedRoutes[method+" "+route]
+	return ok
 }
 
 // AllowedRoutes lists the exact method and route template pairs accepted by RouteAccess.
 func AllowedRoutes() []string {
-	routes := make([]string, 0, len(businessRoutes)+len(financialRoutes))
-	for route := range businessRoutes {
-		routes = append(routes, route)
-	}
-	for route := range financialRoutes {
+	routes := make([]string, 0, len(allowedRoutes))
+	for route := range allowedRoutes {
 		routes = append(routes, route)
 	}
 	return routes
 }
 
-var businessRoutes = map[string]struct{}{
+var allowedRoutes = map[string]struct{}{
 	"GET /api/v1/admin/products":                        {},
 	"GET /api/v1/admin/products/:id":                    {},
 	"POST /api/v1/admin/products":                       {},
@@ -65,9 +56,7 @@ var businessRoutes = map[string]struct{}{
 	"GET /api/v1/admin/users/:id/wallet":                {},
 	"GET /api/v1/admin/users/:id/wallet/transactions":   {},
 	"GET /api/v1/admin/wallet/recharges":                {},
-}
 
-var financialRoutes = map[string]struct{}{
 	"PATCH /api/v1/admin/orders/:id":                       {},
 	"POST /api/v1/admin/orders/:id/refund-to-wallet":       {},
 	"POST /api/v1/admin/orders/:id/manual-refund":          {},
