@@ -24,6 +24,7 @@ const (
 
 // Options 日志输出配置
 type Options struct {
+	StdoutOnly bool
 	Dir        string
 	Filename   string
 	MaxSizeMB  int
@@ -74,15 +75,14 @@ func New(mode string, options Options) *zap.Logger {
 		return zap.New(core, zap.AddCaller(), zap.AddCallerSkip(1))
 	}
 
-	writeSyncer, err := newFileWriteSyncer(options)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "logger init failed, fallback to stdout: %v\n", err)
-		core := zapcore.NewCore(
-			zapcore.NewJSONEncoder(encoderConfig),
-			zapcore.AddSync(os.Stdout),
-			level,
-		)
-		return zap.New(core, zap.AddCaller(), zap.AddCallerSkip(1))
+	writeSyncer := zapcore.AddSync(os.Stdout)
+	if !options.StdoutOnly {
+		fileSyncer, err := newFileWriteSyncer(options)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "logger init failed, fallback to stdout: %v\n", err)
+		} else {
+			writeSyncer = fileSyncer
+		}
 	}
 
 	core := zapcore.NewCore(

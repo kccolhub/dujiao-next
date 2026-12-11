@@ -52,6 +52,7 @@ type ServerConfig struct {
 
 // LogConfig 日志配置
 type LogConfig struct {
+	StdoutOnly bool   `mapstructure:"stdout_only"`
 	Dir        string `mapstructure:"dir"`
 	Filename   string `mapstructure:"filename"`
 	MaxSizeMB  int    `mapstructure:"max_size_mb"`
@@ -63,6 +64,7 @@ type LogConfig struct {
 // ToLoggerOptions 转换为 logger 配置
 func (c LogConfig) ToLoggerOptions() logger.Options {
 	return logger.Options{
+		StdoutOnly: c.StdoutOnly,
 		Dir:        c.Dir,
 		Filename:   c.Filename,
 		MaxSizeMB:  c.MaxSizeMB,
@@ -345,6 +347,7 @@ func Load() *Config {
 	viper.SetDefault("server.port", "8080")
 	viper.SetDefault("server.mode", "debug")
 	viper.SetDefault("server.trusted_proxies", []string{"127.0.0.1/32", "::1/128"})
+	viper.SetDefault("log.stdout_only", false)
 	viper.SetDefault("log.dir", "")
 	viper.SetDefault("log.filename", "app.log")
 	viper.SetDefault("log.max_size_mb", 100)
