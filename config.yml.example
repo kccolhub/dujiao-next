@@ -18,6 +18,7 @@ server:
     - ::1/128
 
 log:
+  stdout_only: false  # 启用后 release 模式将 JSON 日志写到标准输出
   dir: ""  # 为空时使用当前运行目录/logs
   filename: app.log
   max_size_mb: 100

@@ -1,6 +1,7 @@
 package logger
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -76,5 +77,38 @@ func TestNewDebugDoesNotWriteFile(t *testing.T) {
 
 	if _, err := os.Stat(filepath.Join(tmpDir, "debug.log")); !os.IsNotExist(err) {
 		t.Fatalf("debug mode should not create log file")
+	}
+}
+
+func TestNewReleaseStdoutOnlyWritesJSONWithoutCreatingLogDir(t *testing.T) {
+	logDir := filepath.Join(t.TempDir(), "logs")
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	defer writer.Close()
+
+	originalStdout := os.Stdout
+	os.Stdout = writer
+	log := New("release", Options{StdoutOnly: true, Dir: logDir})
+	os.Stdout = originalStdout
+
+	log.Info("release-stdout-test")
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	var entry struct {
+		Level   string `json:"level"`
+		Message string `json:"message"`
+	}
+	if err := json.NewDecoder(reader).Decode(&entry); err != nil {
+		t.Fatalf("decode stdout log: %v", err)
+	}
+	if entry.Level != "info" || entry.Message != "release-stdout-test" {
+		t.Fatalf("unexpected stdout entry: %+v", entry)
+	}
+	if _, err := os.Stat(logDir); !os.IsNotExist(err) {
+		t.Fatalf("expected no log directory: %v", err)
 	}
 }
