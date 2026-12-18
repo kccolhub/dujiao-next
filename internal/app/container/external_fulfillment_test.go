@@ -2,8 +2,6 @@ package container
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"strconv"
@@ -46,7 +44,7 @@ func TestExternalFulfillmentSharesInventoryAndIsIdempotent(t *testing.T) {
 	}
 	require.NoError(t, db.Create(&carddomain.Secret{ProductID: product.ID, SKUID: sku.ID, Secret: "OTHER-ORDER-RESERVED", Status: carddomain.StatusReserved}).Error)
 	service := externalapp.New(externalstore.New(db, consumeExternalCard, countExternalStock))
-	settings := externalapp.Settings{Name: "Xianyu", Accounts: "123,456", SKUs: skuValue, Enabled: true}
+	settings := externalapp.Settings{Name: "Xianyu", SKUs: skuValue, Enabled: true}
 	issued, err := service.Create(ctx, settings)
 	require.NoError(t, err)
 	require.NotEmpty(t, issued.Token)
@@ -54,17 +52,16 @@ func TestExternalFulfillmentSharesInventoryAndIsIdempotent(t *testing.T) {
 	require.NoError(t, err)
 	require.NotContains(t, string(serialized), issued.Token)
 	require.NotContains(t, string(serialized), "TokenHash")
-	stock, err := service.Stock(ctx, issued.Token, "123", skuValue)
+	stock, err := service.Stock(ctx, issued.Token, skuValue)
 	require.NoError(t, err)
 	require.EqualValues(t, 3, stock)
-	_, err = service.Stock(ctx, issued.Token, "999", skuValue)
+	_, err = service.Stock(ctx, issued.Token, "999")
 	require.ErrorIs(t, err, domain.ErrForbidden)
-	key := func(r domain.Request) string {
-		value, _ := json.Marshal([]any{r.Channel, r.AccountID, r.OrderID, r.UnitIndex})
-		digest := sha256.Sum256(value)
-		return hex.EncodeToString(digest[:])
-	}
-	request := domain.Request{Channel: "xianyu", AccountID: "123", OrderID: "333", ItemID: "222", SKU: skuValue, UnitIndex: 1}
+	otherSKU := productdomain.ProductSKU{ProductID: product.ID, SKUCode: "OTHER-TEST", IsActive: true}
+	require.NoError(t, db.Create(&otherSKU).Error)
+	otherSKUValue := strconv.FormatUint(uint64(otherSKU.ID), 10)
+	request := domain.Request{SKU: skuValue}
+	key := "external-order-333-unit-1"
 
 	// 并发提交同一个订单单元，只消费一张卡。
 	var wg sync.WaitGroup
@@ -74,7 +71,7 @@ func TestExternalFulfillmentSharesInventoryAndIsIdempotent(t *testing.T) {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			codes[i], errs[i] = service.Allocate(ctx, issued.Token, key(request), request)
+			codes[i], errs[i] = service.Allocate(ctx, issued.Token, key, request)
 		}(i)
 	}
 	wg.Wait()
@@ -84,21 +81,26 @@ func TestExternalFulfillmentSharesInventoryAndIsIdempotent(t *testing.T) {
 	}
 	rotated, err := service.Rotate(ctx, issued.Credential.ID)
 	require.NoError(t, err)
-	_, err = service.Allocate(ctx, issued.Token, key(request), request)
+	_, err = service.Allocate(ctx, issued.Token, key, request)
 	require.ErrorIs(t, err, domain.ErrUnauthorized)
-	code, err := service.Allocate(ctx, rotated.Token, key(request), request)
+	code, err := service.Allocate(ctx, rotated.Token, key, request)
 	require.NoError(t, err)
 	require.Equal(t, "TEST-ONE", code)
-	changed := request
-	changed.ItemID = "999"
-	_, err = service.Allocate(ctx, rotated.Token, key(changed), changed)
-	require.ErrorIs(t, err, domain.ErrConflict)
-	changed.AccountID = "999"
-	_, err = service.Allocate(ctx, rotated.Token, key(changed), changed)
+	changed := domain.Request{SKU: otherSKUValue}
+	_, err = service.Allocate(ctx, rotated.Token, key, changed)
 	require.ErrorIs(t, err, domain.ErrForbidden)
+	settings.SKUs += "," + otherSKUValue
+	_, err = service.Update(ctx, issued.Credential.ID, settings)
+	require.NoError(t, err)
+	_, err = service.Allocate(ctx, rotated.Token, key, changed)
+	require.ErrorIs(t, err, domain.ErrConflict)
+	otherApp, err := service.Create(ctx, settings)
+	require.NoError(t, err)
+	_, err = service.Allocate(ctx, otherApp.Token, key, request)
+	require.ErrorIs(t, err, domain.ErrConflict)
 	for unit := 2; unit <= 4; unit++ {
-		request.UnitIndex = unit
-		_, err = service.Allocate(ctx, rotated.Token, key(request), request)
+		unitKey := "external-order-333-unit-" + strconv.Itoa(unit)
+		_, err = service.Allocate(ctx, rotated.Token, unitKey, request)
 		if unit == 4 {
 			require.True(t, errors.Is(err, domain.ErrOutOfStock), "%v", err)
 		} else {
@@ -112,13 +114,12 @@ func TestExternalFulfillmentSharesInventoryAndIsIdempotent(t *testing.T) {
 	require.EqualValues(t, 3, used)
 	require.EqualValues(t, 1, reserved)
 	require.EqualValues(t, 3, allocations)
-	stock, err = service.Stock(ctx, rotated.Token, "123", skuValue)
+	stock, err = service.Stock(ctx, rotated.Token, skuValue)
 	require.NoError(t, err)
 	require.Zero(t, stock)
 	settings.Enabled = false
 	_, err = service.Update(ctx, issued.Credential.ID, settings)
 	require.NoError(t, err)
-	request.UnitIndex = 1
-	_, err = service.Allocate(ctx, rotated.Token, key(request), request)
+	_, err = service.Allocate(ctx, rotated.Token, key, request)
 	require.ErrorIs(t, err, domain.ErrUnauthorized)
 }

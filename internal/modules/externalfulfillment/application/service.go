@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"strconv"
 	"strings"
 	"time"
@@ -20,7 +19,6 @@ func New(store contract.Store) *Service { return &Service{store: store} }
 
 type Settings struct {
 	Name      string     `json:"name"`
-	Accounts  string     `json:"accounts"`
 	SKUs      string     `json:"skus"`
 	Enabled   bool       `json:"enabled"`
 	ExpiresAt *time.Time `json:"expires_at"`
@@ -36,24 +34,12 @@ func digest(value string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func validID(value string) bool {
-	if value == "" || len(value) > 64 {
-		return false
-	}
-	for _, char := range value {
-		if char < '0' || char > '9' {
-			return false
-		}
-	}
-	return true
-}
-
 func skuID(value string) (uint, bool) {
 	number, err := strconv.ParseUint(value, 10, 32)
 	return uint(number), err == nil && number > 0 && strconv.FormatUint(number, 10) == value
 }
 
-func normalizeScope(value string, sku bool) (string, error) {
+func normalizeScope(value string) (string, error) {
 	values := strings.FieldsFunc(value, func(c rune) bool {
 		return c == ',' || c == '\n' || c == '\r' || c == ' ' || c == '\t'
 	})
@@ -63,13 +49,8 @@ func normalizeScope(value string, sku bool) (string, error) {
 	seen := make(map[string]bool)
 	result := make([]string, 0, len(values))
 	for _, value := range values {
-		if !validID(value) {
+		if _, ok := skuID(value); !ok {
 			return "", domain.ErrInvalid
-		}
-		if sku {
-			if _, ok := skuID(value); !ok {
-				return "", domain.ErrInvalid
-			}
 		}
 		if !seen[value] {
 			result = append(result, value)
@@ -84,15 +65,12 @@ func apply(c *domain.Credential, settings Settings) error {
 	if name == "" || len([]rune(name)) > 128 {
 		return domain.ErrInvalid
 	}
-	accounts, err := normalizeScope(settings.Accounts, false)
+	skus, err := normalizeScope(settings.SKUs)
 	if err != nil {
 		return err
 	}
-	skus, err := normalizeScope(settings.SKUs, true)
-	if err != nil {
-		return err
-	}
-	c.Name, c.Accounts, c.SKUs = name, accounts, skus
+	c.Name, c.SKUs = name, skus
+	c.Accounts = ""
 	c.Enabled, c.ExpiresAt = settings.Enabled, settings.ExpiresAt
 	return nil
 }
@@ -144,29 +122,21 @@ func (s *Service) Allocate(ctx context.Context, token, key string, request domai
 	if len(token) != 70 || !strings.HasPrefix(token, "nodus_") {
 		return "", domain.ErrUnauthorized
 	}
-	if request.Channel != "xianyu" || !validID(request.AccountID) || !validID(request.OrderID) ||
-		!validID(request.ItemID) || request.UnitIndex < 1 || request.UnitIndex > 100000 {
+	if len(key) == 0 || len(key) > 64 || strings.ContainsFunc(key, func(r rune) bool { return r < 33 || r > 126 }) {
 		return "", domain.ErrInvalid
 	}
 	if _, ok := skuID(request.SKU); !ok {
 		return "", domain.ErrInvalid
 	}
-	payload, err := json.Marshal([]any{request.Channel, request.AccountID, request.OrderID, request.UnitIndex})
-	if err != nil || key != digest(string(payload)) {
-		return "", domain.ErrInvalid
-	}
 	return s.store.Allocate(ctx, digest(token), key, request, time.Now())
 }
 
-func (s *Service) Stock(ctx context.Context, token, account, sku string) (int64, error) {
+func (s *Service) Stock(ctx context.Context, token, sku string) (int64, error) {
 	if len(token) != 70 || !strings.HasPrefix(token, "nodus_") {
 		return 0, domain.ErrUnauthorized
-	}
-	if !validID(account) {
-		return 0, domain.ErrInvalid
 	}
 	if _, ok := skuID(sku); !ok {
 		return 0, domain.ErrInvalid
 	}
-	return s.store.Stock(ctx, digest(token), account, sku, time.Now())
+	return s.store.Stock(ctx, digest(token), sku, time.Now())
 }

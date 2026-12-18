@@ -15,7 +15,6 @@ const { t, locale } = useI18n()
 interface Credential {
   id: number
   name: string
-  accounts: string
   skus: string
   enabled: boolean
   expires_at: string | null
@@ -25,7 +24,7 @@ const credentials = ref<Credential[]>([])
 const products = ref<AdminProduct[]>([])
 const busy = ref(false)
 const editing = ref(false)
-const form = ref({ id: 0, name: '', accounts: '', skus: '', enabled: true, expiry: '' })
+const form = ref({ id: 0, name: '', skus: '', enabled: true, expiry: '' })
 const issuedToken = ref('')
 const skuQuery = ref('')
 const selectedSKU = ref('')
@@ -49,11 +48,10 @@ function open(entry?: Credential) {
   form.value = entry ? {
     id: entry.id,
     name: entry.name,
-    accounts: entry.accounts,
     skus: entry.skus,
     enabled: entry.enabled,
     expiry: entry.expires_at ? new Date(entry.expires_at).toLocaleDateString('en-CA') : '',
-  } : { id: 0, name: '', accounts: '', skus: '', enabled: true, expiry: '' }
+  } : { id: 0, name: '', skus: '', enabled: true, expiry: '' }
   editing.value = true
   selectedSKU.value = ''
 }
@@ -78,7 +76,6 @@ async function save() {
   try {
     const payload = {
       name: form.value.name.trim(),
-      accounts: form.value.accounts,
       skus: form.value.skus,
       enabled: form.value.enabled,
       expires_at: form.value.expiry ? new Date(`${form.value.expiry}T23:59:59`).toISOString() : null,
@@ -146,7 +143,6 @@ onMounted(refresh)
       <CardContent class="p-4">
         <form class="space-y-3" @submit.prevent="save">
           <div class="space-y-1"><Label>{{ t('externalFulfillment.name') }}</Label><Input v-model="form.name" required maxlength="128" /></div>
-          <div class="space-y-1"><Label>{{ t('externalFulfillment.accounts') }}</Label><Textarea v-model="form.accounts" required placeholder="2207960036711" /></div>
           <div class="space-y-1">
             <Label>{{ t('externalFulfillment.skus') }}</Label>
             <Textarea v-model="form.skus" required placeholder="123,456" />
@@ -171,13 +167,13 @@ onMounted(refresh)
     <Card>
       <CardContent class="overflow-x-auto p-0">
         <table class="w-full text-sm text-left">
-          <thead class="border-b"><tr><th class="p-3">{{ t('externalFulfillment.name') }}</th><th class="p-3">{{ t('externalFulfillment.accounts') }}</th><th class="p-3">{{ t('externalFulfillment.skus') }}</th><th class="p-3">{{ t('externalFulfillment.expiry') }}</th><th class="p-3">{{ t('externalFulfillment.status') }}</th><th class="p-3">{{ t('externalFulfillment.actions') }}</th></tr></thead>
+          <thead class="border-b"><tr><th class="p-3">{{ t('externalFulfillment.name') }}</th><th class="p-3">{{ t('externalFulfillment.skus') }}</th><th class="p-3">{{ t('externalFulfillment.expiry') }}</th><th class="p-3">{{ t('externalFulfillment.status') }}</th><th class="p-3">{{ t('externalFulfillment.actions') }}</th></tr></thead>
           <tbody>
             <tr v-for="entry in credentials" :key="entry.id" class="border-b">
-              <td class="p-3">{{ entry.name }}</td><td class="p-3 break-all">{{ entry.accounts }}</td><td class="p-3 break-all">{{ entry.skus }}</td><td class="p-3">{{ entry.expires_at ? new Date(entry.expires_at).toLocaleString() : '—' }}</td><td class="p-3">{{ t(entry.enabled ? 'externalFulfillment.enabled' : 'externalFulfillment.disabled') }}</td>
+              <td class="p-3">{{ entry.name }}</td><td class="p-3 break-all">{{ entry.skus }}</td><td class="p-3">{{ entry.expires_at ? new Date(entry.expires_at).toLocaleString() : '—' }}</td><td class="p-3">{{ t(entry.enabled ? 'externalFulfillment.enabled' : 'externalFulfillment.disabled') }}</td>
               <td class="p-3"><div class="flex gap-2"><Button size="sm" variant="outline" @click="open(entry)">{{ t('externalFulfillment.edit') }}</Button><Button size="sm" variant="outline" :disabled="busy" @click="rotate(entry)">{{ t('externalFulfillment.rotate') }}</Button></div></td>
             </tr>
-            <tr v-if="!credentials.length"><td colspan="6" class="p-8 text-center text-muted-foreground">{{ t('externalFulfillment.empty') }}</td></tr>
+            <tr v-if="!credentials.length"><td colspan="5" class="p-8 text-center text-muted-foreground">{{ t('externalFulfillment.empty') }}</td></tr>
           </tbody>
         </table>
       </CardContent>

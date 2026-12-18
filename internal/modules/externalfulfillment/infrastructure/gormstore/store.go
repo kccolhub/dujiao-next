@@ -24,7 +24,7 @@ func New(db *gorm.DB, consume Consume, count Count) *Store {
 	return &Store{db: db, consume: consume, count: count}
 }
 
-func (s *Store) Stock(ctx context.Context, tokenHash, account, sku string, now time.Time) (int64, error) {
+func (s *Store) Stock(ctx context.Context, tokenHash, sku string, now time.Time) (int64, error) {
 	db := s.db.WithContext(ctx)
 	var credential domain.Credential
 	err := db.Where("token_hash = ?", tokenHash).First(&credential).Error
@@ -34,7 +34,7 @@ func (s *Store) Stock(ctx context.Context, tokenHash, account, sku string, now t
 	if err != nil {
 		return 0, err
 	}
-	if err = credential.Authorized(account, sku, now); err != nil {
+	if err = credential.Authorized(sku, now); err != nil {
 		return 0, err
 	}
 	return s.count(db, sku)
@@ -79,7 +79,7 @@ func (s *Store) Allocate(ctx context.Context, tokenHash, key string, request dom
 		if err != nil {
 			return err
 		}
-		if err = credential.Authorized(request.AccountID, request.SKU, now); err != nil {
+		if err = credential.Authorized(request.SKU, now); err != nil {
 			return err
 		}
 

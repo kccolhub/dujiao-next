@@ -116,7 +116,7 @@ func (h *Handler) Stock(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
-	available, err := h.service.Stock(c.Request.Context(), token, c.Query("account_id"), c.Query("sku"))
+	available, err := h.service.Stock(c.Request.Context(), token, c.Query("sku"))
 	protocolResponse(c, gin.H{"sku": c.Query("sku"), "available": available}, err)
 }
 

@@ -9,7 +9,7 @@ import (
 var (
 	ErrInvalid      = errors.New("invalid request")
 	ErrUnauthorized = errors.New("invalid or inactive credentials")
-	ErrForbidden    = errors.New("account or SKU outside credential scope")
+	ErrForbidden    = errors.New("SKU outside credential scope")
 	ErrConflict     = errors.New("allocation conflict")
 	ErrOutOfStock   = errors.New("stock unavailable")
 	ErrNotFound     = errors.New("credential not found")
@@ -19,7 +19,7 @@ type Credential struct {
 	ID        uint       `gorm:"primaryKey" json:"id"`
 	Name      string     `gorm:"size:128;not null" json:"name"`
 	TokenHash string     `gorm:"size:64;uniqueIndex;not null" json:"-"`
-	Accounts  string     `gorm:"type:text;not null" json:"accounts"`
+	Accounts  string     `gorm:"type:text;not null" json:"-"` // Legacy NOT NULL column in existing test databases.
 	SKUs      string     `gorm:"type:text;not null" json:"skus"`
 	Enabled   bool       `gorm:"not null" json:"enabled"`
 	ExpiresAt *time.Time `json:"expires_at"`
@@ -29,11 +29,11 @@ type Credential struct {
 
 func (Credential) TableName() string { return "external_fulfillment_credentials" }
 
-func (c *Credential) Authorized(account, sku string, now time.Time) error {
+func (c *Credential) Authorized(sku string, now time.Time) error {
 	if !c.Enabled || (c.ExpiresAt != nil && !now.Before(*c.ExpiresAt)) {
 		return ErrUnauthorized
 	}
-	if !contains(c.Accounts, account) || !contains(c.SKUs, sku) {
+	if !contains(c.SKUs, sku) {
 		return ErrForbidden
 	}
 	return nil
@@ -49,12 +49,7 @@ func contains(list, value string) bool {
 }
 
 type Request struct {
-	Channel   string `json:"channel"`
-	AccountID string `json:"account_id"`
-	OrderID   string `json:"order_id"`
-	ItemID    string `json:"item_id"`
-	SKU       string `json:"sku"`
-	UnitIndex int    `json:"unit_index"`
+	SKU string `json:"sku"`
 }
 
 // Allocation 永久记录外部订单的分配结果，库存卡密与幂等键均唯一。
