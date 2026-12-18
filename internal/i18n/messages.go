@@ -16,6 +16,9 @@ const (
 
 var messages = map[string]map[string]string{
 	LocaleZH: {
+		"error.external_fulfillment_input":               "请填写名称、闲鱼账号 ID 和货源 SKU ID，多个值用逗号分隔",
+		"error.external_fulfillment_not_found":           "供货凭证不存在",
+		"error.external_fulfillment_failed":              "外部供货操作失败",
 		"error.admin_api_token_ip_whitelist":             "IP 白名单最多 100 项，每项须为有效的 IPv4、IPv6 地址或 CIDR",
 		"error.admin_api_token_ip_forbidden":             "当前来源 IP 不在此 Token 的白名单内",
 		"error.admin_api_token_input":                    "Token 名称须为 1–80 个字符，到期时间须在未来 365 天内",
@@ -409,6 +412,9 @@ var messages = map[string]map[string]string{
 		"error.invalid_product_status":              "无效的商品状态参数",
 	},
 	LocaleTW: {
+		"error.external_fulfillment_input":               "請填寫名稱、閒魚帳號 ID 和貨源 SKU ID，多個值以逗號分隔",
+		"error.external_fulfillment_not_found":           "供貨憑證不存在",
+		"error.external_fulfillment_failed":              "外部供貨操作失敗",
 		"error.admin_api_token_ip_whitelist":             "IP 白名單最多 100 項，每項須為有效的 IPv4、IPv6 位址或 CIDR",
 		"error.admin_api_token_ip_forbidden":             "目前來源 IP 不在此 Token 的白名單內",
 		"error.admin_api_token_input":                    "Token 名稱須為 1–80 個字元，到期時間須在未來 365 天內",
@@ -802,6 +808,9 @@ var messages = map[string]map[string]string{
 		"error.invalid_product_status":              "無效的商品狀態參數",
 	},
 	LocaleEN: {
+		"error.external_fulfillment_input":               "Enter a name, Xianyu account IDs and supplier SKU IDs separated by commas",
+		"error.external_fulfillment_not_found":           "Fulfillment credential not found",
+		"error.external_fulfillment_failed":              "External fulfillment operation failed",
 		"error.admin_api_token_ip_whitelist":             "The IP allowlist accepts up to 100 valid IPv4/IPv6 addresses or CIDR ranges",
 		"error.admin_api_token_ip_forbidden":             "The source IP is not allowed by this token",
 		"error.admin_api_token_input":                    "Token names must contain 1–80 characters and expiry must be within the next 365 days",

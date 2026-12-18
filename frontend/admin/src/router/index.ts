@@ -322,6 +322,12 @@ const routes = [
         meta: { permission: 'GET:/admin/reconciliation/jobs' },
       },
       {
+        path: 'external-fulfillment',
+        name: 'external-fulfillment',
+        component: () => import('@/views/admin/ExternalFulfillment.vue'),
+        meta: { permission: 'GET:/admin/external-fulfillment' },
+      },
+      {
         path: 'api-credentials',
         name: 'api-credentials',
         component: () => import('@/views/admin/ApiCredentials.vue'),
