@@ -140,3 +140,10 @@ func (s *Service) Stock(ctx context.Context, token, sku string) (int64, error) {
 	}
 	return s.store.Stock(ctx, digest(token), sku, time.Now())
 }
+
+func (s *Service) Catalog(ctx context.Context, token string) ([]domain.CatalogSKU, error) {
+	if len(token) != 70 || !strings.HasPrefix(token, "nodus_") {
+		return nil, domain.ErrUnauthorized
+	}
+	return s.store.Catalog(ctx, digest(token), time.Now())
+}

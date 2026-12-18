@@ -49,6 +49,41 @@ func countExternalStock(db *gorm.DB, sku string) (int64, error) {
 	return cardsecretstore.New(db).CountAvailable(item.ProductID, item.ID)
 }
 
+func describeExternalSKU(db *gorm.DB, sku string) (*domain.CatalogSKU, error) {
+	id, err := strconv.ParseUint(sku, 10, 32)
+	if err != nil {
+		return nil, domain.ErrInvalid
+	}
+	item, err := productstore.NewSKUStore(db).GetByID(uint(id))
+	if err != nil || item == nil {
+		return nil, err
+	}
+	product, err := productstore.NewProductStore(db).GetByID(strconv.FormatUint(uint64(item.ProductID), 10))
+	if err != nil || product == nil {
+		return nil, err
+	}
+	productName := product.Slug
+	name := item.SKUCode
+	for _, locale := range []string{"en-US", "zh-TW", "zh-CN"} {
+		if text, ok := product.TitleJSON[locale].(string); ok && strings.TrimSpace(text) != "" {
+			productName = text
+		}
+		if text, ok := item.SpecValuesJSON[locale].(string); ok && strings.TrimSpace(text) != "" {
+			name = text
+		}
+	}
+	active := item.IsActive && product.IsActive && !product.IsMapped && product.FulfillmentType == constants.FulfillmentTypeAuto
+	var available int64
+	if active {
+		available, err = cardsecretstore.New(db).CountAvailable(product.ID, item.ID)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return &domain.CatalogSKU{SKU: sku, SKUCode: item.SKUCode, ProductName: productName, Name: name,
+		Price: item.PriceAmount.String(), Available: available, Active: active}, nil
+}
+
 // consumeExternalCard 使用同一笔事务和既有卡密库存，外部订单号由分配记录保存。
 func consumeExternalCard(tx *gorm.DB, sku string, now time.Time) (uint, string, error) {
 	item, err := externalSKU(tx, sku)

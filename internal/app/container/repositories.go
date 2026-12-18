@@ -60,7 +60,7 @@ func (c *Container) initRepositories() error {
 	c.PaymentStore = paymentgormstore.New(db, c.Config.App.SecretKey)
 	c.PaymentChannelStore = paymentgormstore.NewChannelStore(db)
 	c.CardSecretRepo = cardsecretgormstore.New(db)
-	c.ExternalFulfillmentService = externalapp.New(externalstore.New(db, consumeExternalCard, countExternalStock))
+	c.ExternalFulfillmentService = externalapp.New(externalstore.New(db, consumeExternalCard, countExternalStock, describeExternalSKU))
 	c.CardSecretBatchRepo = cardsecretgormstore.NewBatch(db)
 	c.GiftCardRepo = giftcardgormstore.New(db)
 	c.FulfillmentStore = fulfillmentgormstore.New(db)

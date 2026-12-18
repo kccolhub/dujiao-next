@@ -3,6 +3,7 @@ package gormstore
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/dujiao-next/internal/modules/externalfulfillment/domain"
@@ -13,15 +14,17 @@ import (
 // Consume 在分配事务中从指定 SKU 的共享库存消费一张卡密。
 type Consume func(*gorm.DB, string, time.Time) (uint, string, error)
 type Count func(*gorm.DB, string) (int64, error)
+type Describe func(*gorm.DB, string) (*domain.CatalogSKU, error)
 
 type Store struct {
-	db      *gorm.DB
-	consume Consume
-	count   Count
+	db       *gorm.DB
+	consume  Consume
+	count    Count
+	describe Describe
 }
 
-func New(db *gorm.DB, consume Consume, count Count) *Store {
-	return &Store{db: db, consume: consume, count: count}
+func New(db *gorm.DB, consume Consume, count Count, describe Describe) *Store {
+	return &Store{db: db, consume: consume, count: count, describe: describe}
 }
 
 func (s *Store) Stock(ctx context.Context, tokenHash, sku string, now time.Time) (int64, error) {
@@ -38,6 +41,32 @@ func (s *Store) Stock(ctx context.Context, tokenHash, sku string, now time.Time)
 		return 0, err
 	}
 	return s.count(db, sku)
+}
+
+func (s *Store) Catalog(ctx context.Context, tokenHash string, now time.Time) ([]domain.CatalogSKU, error) {
+	db := s.db.WithContext(ctx)
+	var credential domain.Credential
+	err := db.Where("token_hash = ?", tokenHash).First(&credential).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, domain.ErrUnauthorized
+	}
+	if err != nil {
+		return nil, err
+	}
+	result := make([]domain.CatalogSKU, 0)
+	for _, sku := range strings.Split(credential.SKUs, ",") {
+		if err = credential.Authorized(sku, now); err != nil {
+			return nil, err
+		}
+		item, err := s.describe(db, sku)
+		if err != nil {
+			return nil, err
+		}
+		if item != nil {
+			result = append(result, *item)
+		}
+	}
+	return result, nil
 }
 
 func (s *Store) List(ctx context.Context) ([]domain.Credential, error) {

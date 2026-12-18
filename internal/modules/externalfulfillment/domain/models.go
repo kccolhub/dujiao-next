@@ -48,6 +48,17 @@ func contains(list, value string) bool {
 	return false
 }
 
+// CatalogSKU is the public product information granted to a fulfillment application.
+type CatalogSKU struct {
+	SKU         string `json:"sku"`
+	SKUCode     string `json:"sku_code"`
+	ProductName string `json:"product_name"`
+	Name        string `json:"name"`
+	Price       string `json:"price"`
+	Available   int64  `json:"available"`
+	Active      bool   `json:"active"`
+}
+
 type Request struct {
 	SKU string `json:"sku"`
 }

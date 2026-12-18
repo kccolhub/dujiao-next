@@ -43,7 +43,7 @@ func TestExternalFulfillmentSharesInventoryAndIsIdempotent(t *testing.T) {
 		require.NoError(t, db.Create(&carddomain.Secret{ProductID: product.ID, SKUID: sku.ID, Secret: code, Status: carddomain.StatusAvailable}).Error)
 	}
 	require.NoError(t, db.Create(&carddomain.Secret{ProductID: product.ID, SKUID: sku.ID, Secret: "OTHER-ORDER-RESERVED", Status: carddomain.StatusReserved}).Error)
-	service := externalapp.New(externalstore.New(db, consumeExternalCard, countExternalStock))
+	service := externalapp.New(externalstore.New(db, consumeExternalCard, countExternalStock, describeExternalSKU))
 	settings := externalapp.Settings{Name: "Xianyu", SKUs: skuValue, Enabled: true}
 	issued, err := service.Create(ctx, settings)
 	require.NoError(t, err)
@@ -55,6 +55,15 @@ func TestExternalFulfillmentSharesInventoryAndIsIdempotent(t *testing.T) {
 	stock, err := service.Stock(ctx, issued.Token, skuValue)
 	require.NoError(t, err)
 	require.EqualValues(t, 3, stock)
+	catalog, err := service.Catalog(ctx, issued.Token)
+	require.NoError(t, err)
+	require.Len(t, catalog, 1)
+	require.Equal(t, skuValue, catalog[0].SKU)
+	require.Equal(t, "APPLE-TEST", catalog[0].SKUCode)
+	require.EqualValues(t, 3, catalog[0].Available)
+	_, err = service.Catalog(ctx, "invalid")
+	require.ErrorIs(t, err, domain.ErrUnauthorized)
+
 	_, err = service.Stock(ctx, issued.Token, "999")
 	require.ErrorIs(t, err, domain.ErrForbidden)
 	otherSKU := productdomain.ProductSKU{ProductID: product.ID, SKUCode: "OTHER-TEST", IsActive: true}
