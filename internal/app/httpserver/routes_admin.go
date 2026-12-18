@@ -18,6 +18,7 @@ import (
 	contenttransport "github.com/dujiao-next/internal/modules/content/transport/http"
 	coupontransport "github.com/dujiao-next/internal/modules/coupon/transport/http"
 	dashboardtransport "github.com/dujiao-next/internal/modules/dashboard/transport/http"
+	externalhttp "github.com/dujiao-next/internal/modules/externalfulfillment/transport/http"
 	fulfillmenttransport "github.com/dujiao-next/internal/modules/fulfillment/transport/http"
 	giftcardtransport "github.com/dujiao-next/internal/modules/giftcard/transport/http"
 	adminapitokentransport "github.com/dujiao-next/internal/modules/identity/adminapitoken/transport/http"
@@ -175,6 +176,7 @@ func registerAdminRoutes(
 
 	// API 凭证审核管理
 	apicredentialtransport.RegisterAdminRoutes(authorized, adminApiCredentialHandler)
+	externalhttp.RegisterAdminRoutes(authorized, externalhttp.New(c.ExternalFulfillmentService))
 
 	// 站点对接连接管理
 	siteconnectiontransport.RegisterAdminRoutes(authorized, siteconnectiontransport.NewAdminHandler(

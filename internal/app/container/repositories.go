@@ -16,6 +16,8 @@ import (
 	coupongormstore "github.com/dujiao-next/internal/modules/coupon/infrastructure/gormstore"
 	dashboardgormstore "github.com/dujiao-next/internal/modules/dashboard/infrastructure/gormstore"
 	downstreamcallbackgormstore "github.com/dujiao-next/internal/modules/downstreamcallback/infrastructure/gormstore"
+	externalapp "github.com/dujiao-next/internal/modules/externalfulfillment/application"
+	externalstore "github.com/dujiao-next/internal/modules/externalfulfillment/infrastructure/gormstore"
 	fulfillmentgormstore "github.com/dujiao-next/internal/modules/fulfillment/infrastructure/gormstore"
 	giftcardgormstore "github.com/dujiao-next/internal/modules/giftcard/infrastructure/gormstore"
 	adminstore "github.com/dujiao-next/internal/modules/identity/admin/infrastructure/gormstore"
@@ -58,6 +60,7 @@ func (c *Container) initRepositories() error {
 	c.PaymentStore = paymentgormstore.New(db, c.Config.App.SecretKey)
 	c.PaymentChannelStore = paymentgormstore.NewChannelStore(db)
 	c.CardSecretRepo = cardsecretgormstore.New(db)
+	c.ExternalFulfillmentService = externalapp.New(externalstore.New(db, consumeExternalCard, countExternalStock, describeExternalSKU))
 	c.CardSecretBatchRepo = cardsecretgormstore.NewBatch(db)
 	c.GiftCardRepo = giftcardgormstore.New(db)
 	c.FulfillmentStore = fulfillmentgormstore.New(db)

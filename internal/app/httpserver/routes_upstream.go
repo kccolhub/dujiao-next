@@ -3,6 +3,7 @@ package httpserver
 import (
 	"github.com/dujiao-next/internal/app/container"
 	"github.com/dujiao-next/internal/app/httpserver/middleware"
+	externalhttp "github.com/dujiao-next/internal/modules/externalfulfillment/transport/http"
 	upstreamtransport "github.com/dujiao-next/internal/modules/upstreamapi/transport/http"
 
 	"github.com/gin-gonic/gin"
@@ -22,6 +23,8 @@ func registerUpstreamRoutes(
 	upstreamAPI.Use(middleware.RateLimitMiddleware(redisClient, upstreamAPIRule, middleware.KeyByUpstreamApiKey))
 	upstreamAPI.Use(middleware.UpstreamAPIAuthMiddleware(c.ApiCredentialRepo))
 	upstreamtransport.RegisterAuthenticatedRoutes(upstreamAPI, upstreamHandler)
+	apiV1.POST("/fulfillments/allocate", middleware.RateLimitMiddleware(redisClient, upstreamAPIRule, middleware.KeyByIP), externalhttp.New(c.ExternalFulfillmentService).Allocate)
+	apiV1.GET("/fulfillments/allocate", middleware.RateLimitMiddleware(redisClient, upstreamAPIRule, middleware.KeyByIP), externalhttp.New(c.ExternalFulfillmentService).Stock)
 
 	// 上游回调接收（本站作为 A 站点，接收 B 的回调）
 	apiV1.POST("/upstream/callback", middleware.RateLimitMiddleware(redisClient, callbackRule, middleware.KeyByIP), upstreamHandler.HandleCallback)

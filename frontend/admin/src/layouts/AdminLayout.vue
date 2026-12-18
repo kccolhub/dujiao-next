@@ -454,6 +454,12 @@ const navGroups = computed<NavGroup[]>(() => {
           permission: 'GET:/admin/reconciliation/jobs',
         },
         {
+          label: t('admin.navItems.externalFulfillment'),
+          to: '/external-fulfillment',
+          icon: KeyRound,
+          permission: 'GET:/admin/external-fulfillment',
+        },
+        {
           label: t('admin.navItems.apiCredentials'),
           to: '/api-credentials',
           icon: KeyRound,

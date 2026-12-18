@@ -17,6 +17,7 @@ import (
 	contentdomain "github.com/dujiao-next/internal/modules/content/domain"
 	coupondomain "github.com/dujiao-next/internal/modules/coupon/domain"
 	downstreamcallbackdomain "github.com/dujiao-next/internal/modules/downstreamcallback/domain"
+	externaldomain "github.com/dujiao-next/internal/modules/externalfulfillment/domain"
 	fulfillmentdomain "github.com/dujiao-next/internal/modules/fulfillment/domain"
 	giftcarddomain "github.com/dujiao-next/internal/modules/giftcard/domain"
 	admindomain "github.com/dujiao-next/internal/modules/identity/admin/domain"
@@ -94,6 +95,8 @@ func AutoMigrate() error {
 		&reconciliationdomain.Job{},
 		&reconciliationdomain.Item{},
 		&channelclientdomain.Client{},
+		&externaldomain.Credential{},
+		&externaldomain.Allocation{},
 		&broadcastdomain.Broadcast{},
 		&memberleveldomain.MemberLevel{},
 		&memberleveldomain.MemberLevelPrice{},
