@@ -1225,3 +1225,41 @@ export interface AdminResellerOperationsFinance {
     frozen_balance_accounts: number
   }>
 }
+
+export interface AnalyticsDay {
+  date: string
+  pv: number
+  uv: number
+  product_impressions: number
+  product_clicks: number
+  article_views: number
+  read_seconds: number
+  ad_requests: number
+  ad_visible: number
+}
+
+export interface AnalyticsBreakdown {
+  key: string
+  count: number
+}
+
+export interface AnalyticsOverview {
+  days: number
+  timezone: string
+  online: number
+  today: { pv: number; uv: number }
+  trend: AnalyticsDay[]
+  products: { id: number; title: string; impressions: number; clicks: number; orders: number }[]
+  articles: { id: number; title: string; views: number; read_seconds: number }[]
+  sources: AnalyticsBreakdown[]
+  devices: AnalyticsBreakdown[]
+  countries: AnalyticsBreakdown[]
+  adsense: {
+    connected: boolean
+    currency: string
+    impressions: number
+    revenue: number
+    as_of: string
+    daily: { date: string; impressions: number; revenue: number; currency: string }[]
+  }
+}

@@ -6,6 +6,7 @@ import { captureAffiliateFromRoute } from '../utils/affiliate'
 import { templateView } from '../templates/registry'
 import { GOOGLE_REDIRECT_FRONTEND_CALLBACK_PATH } from '../utils/googleRedirect'
 import { waitForListScrollSignal } from '../utils/listScrollSignal'
+import { trackNavigation } from '../utils/storefrontAnalytics'
 
 type RouteComponentLoader = () => Promise<unknown>
 
@@ -370,8 +371,11 @@ router.beforeEach(async (to, _from, next) => {
 })
 
 // Update SEO on route change
-router.afterEach(() => {
+router.afterEach((to, from, failure) => {
     const appStore = useAppStore()
+    if (!failure) {
+        trackNavigation(to.name, !!appStore.config && !appStore.isResellerTenant, to.path === from.path)
+    }
     const telegramMiniAppStore = useTelegramMiniAppStore()
     appStore.applySEO()
     telegramMiniAppStore.syncRouteBackButton(router.currentRoute.value.path, () => {

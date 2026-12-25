@@ -20,6 +20,12 @@ const routes = [
         component: () => import('@/views/Dashboard.vue'),
       },
       {
+        path: 'analytics',
+        name: 'analytics',
+        component: () => import('@/views/admin/Analytics.vue'),
+        meta: { permission: 'GET:/admin/analytics/overview' },
+      },
+      {
         path: 'forbidden',
         name: 'forbidden',
         component: () => import('@/views/Forbidden.vue'),

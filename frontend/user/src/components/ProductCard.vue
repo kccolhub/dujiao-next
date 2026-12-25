@@ -2,6 +2,7 @@
   <!-- row：列表模式的表格行。列宽与 ProductCatalog 里的表头保持一致（见 rowColsClass） -->
   <article
     v-if="row"
+    v-product-analytics="product.id"
     class="prow group relative cursor-pointer items-center gap-x-4 rounded-2xl bg-secondary/60 p-2 md:pr-3 focus-visible:outline-2 focus-visible:outline-primary max-md:flex max-md:gap-3 md:px-3"
     :class="[rowColsClass, soldOut && 'opacity-55']"
     :style="{ '--h': hue }"
@@ -84,6 +85,7 @@
   <!-- 无边框卡片：浅色托盘上浮着一块封面。lead 为分类首位的大卡 -->
   <article
     v-else
+    v-product-analytics="product.id"
     class="pcard theme-float group relative flex h-full cursor-pointer flex-col rounded-[22px] bg-card p-1.5 text-card-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     :class="[lead && 'col-span-2 max-md:flex-row md:row-span-2 md:p-2', soldOut && 'opacity-60']"
     :style="{ '--h': hue }"

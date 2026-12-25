@@ -2,6 +2,9 @@ package middleware
 
 import (
 	"bytes"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -238,6 +241,15 @@ func isChannelAPIRequest(c *gin.Context) bool {
 // KeyByIP 使用 IP 作为限流 key
 func KeyByIP(c *gin.Context) string {
 	return c.ClientIP()
+}
+
+// KeyByPrivateIP avoids storing raw visitor addresses in rate limit keys.
+func KeyByPrivateIP(secret string) RateLimitKeyFunc {
+	return func(c *gin.Context) string {
+		mac := hmac.New(sha256.New, []byte(secret))
+		mac.Write([]byte("rate:" + time.Now().UTC().Format(time.DateOnly) + ":" + c.ClientIP()))
+		return hex.EncodeToString(mac.Sum(nil))
+	}
 }
 
 // KeyByUserIDAndIP isolates authenticated mutation limits by both account and

@@ -44,6 +44,7 @@
             <div class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <router-link
                 v-for="rp in relatedProducts"
+                v-product-analytics="rp.id"
                 :key="rp.id"
                 :to="`/products/${rp.slug}`"
                 class="flex items-center gap-3 rounded-2xl bg-secondary/60 p-2 pr-4 transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-primary"

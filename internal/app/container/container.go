@@ -5,6 +5,8 @@ import (
 	"github.com/dujiao-next/internal/config"
 	affiliateapp "github.com/dujiao-next/internal/modules/affiliate/application"
 	affiliatecontract "github.com/dujiao-next/internal/modules/affiliate/contract"
+	analyticsapp "github.com/dujiao-next/internal/modules/analytics/application"
+	analyticscontract "github.com/dujiao-next/internal/modules/analytics/contract"
 	apicredentialapp "github.com/dujiao-next/internal/modules/apicredential/application"
 	apicredentialcontract "github.com/dujiao-next/internal/modules/apicredential/contract"
 	auditlogapp "github.com/dujiao-next/internal/modules/auditlog/application"
@@ -118,6 +120,7 @@ type Container struct {
 	AuthzAuditLogRepo          auditlogcontract.AuthzRepository
 	NotificationLogRepo        *notificationgormstore.LogStore
 	AdminLoginLogRepo          auditlogcontract.AdminLoginRepository
+	AnalyticsRepo              analyticscontract.Repository
 	DashboardRepo              dashboardcontract.Repository
 	AffiliateRepo              affiliatecontract.Store
 	ResellerStore              *resellergormstore.Store
@@ -174,6 +177,7 @@ type Container struct {
 	AuthzAuditService             *auditlogapp.AuthzService
 	AdminLoginLogService          *auditlogapp.AdminLoginService
 	NotificationLogService        *notificationapp.LogService
+	AnalyticsService              *analyticsapp.Service
 	DashboardService              *dashboardapp.Service
 	NotificationService           *notificationapp.Service
 	AffiliateService              *affiliateapp.Service

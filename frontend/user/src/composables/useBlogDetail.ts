@@ -5,6 +5,7 @@ import { useAppStore } from '../stores/app'
 import { postAPI } from '../api'
 import { useLocalized } from './useProduct'
 import { usePageSeo } from './usePageSeo'
+import { articleLoaded } from '../utils/storefrontAnalytics'
 
 // 文章/公告详情共享逻辑。
 export function useBlogDetail() {
@@ -59,7 +60,10 @@ export function useBlogDetail() {
     loading.value = true
     try {
       const response = await postAPI.detail(slug)
-      if (active) post.value = response.data.data || null
+      if (active && route.name === 'blog-detail' && route.params.slug === slug) {
+        post.value = response.data.data || null
+        if (post.value?.type === 'blog') articleLoaded(post.value.id)
+      }
     } catch (error) {
       if (active) {
         console.error('Failed to load post:', error)

@@ -130,8 +130,10 @@ func LoggerMiddleware(logger *zap.Logger) gin.HandlerFunc {
 			"path", c.Request.URL.Path,
 			"status", c.Writer.Status(),
 			"latency_ms", time.Since(start).Milliseconds(),
-			"client_ip", c.ClientIP(),
 		)
+		if c.FullPath() != "/api/v1/public/analytics/events" {
+			log = log.With("client_ip", c.ClientIP())
+		}
 		if len(c.Errors) > 0 {
 			log.Errorw("request", "errors", c.Errors.String())
 			return

@@ -2,6 +2,7 @@ package container
 
 import (
 	"fmt"
+	analyticsgormstore "github.com/dujiao-next/internal/modules/analytics/infrastructure/gormstore"
 
 	affiliategormstore "github.com/dujiao-next/internal/modules/affiliate/infrastructure/gormstore"
 	apicredentialgormstore "github.com/dujiao-next/internal/modules/apicredential/infrastructure/gormstore"
@@ -77,6 +78,7 @@ func (c *Container) initRepositories() error {
 	c.AuthzAuditLogRepo = auditloggormstore.NewAuthzStore(db)
 	c.NotificationLogRepo = notificationgormstore.NewLogStore(db)
 	c.AdminLoginLogRepo = auditloggormstore.NewAdminLoginStore(db)
+	c.AnalyticsRepo = analyticsgormstore.New(db)
 	c.DashboardRepo = dashboardgormstore.New(db)
 	c.AffiliateRepo = affiliategormstore.New(db)
 	c.ResellerStore = resellergormstore.New(db)

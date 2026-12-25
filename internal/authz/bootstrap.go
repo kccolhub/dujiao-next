@@ -19,6 +19,7 @@ func BuiltinRoleSeeds() []RoleSeed {
 				// 只读审计员只获得明确列出的非敏感概览能力。禁止使用
 				// /admin/* 之类通配策略，避免新增 GET 接口时自动泄露密钥、
 				// 卡密、交付内容或第三方原始报文。
+				{Object: "/admin/analytics/overview", Action: "GET"},
 				{Object: "/admin/dashboard/overview", Action: "GET"},
 				{Object: "/admin/dashboard/trends", Action: "GET"},
 				{Object: "/admin/dashboard/rankings", Action: "GET"},
@@ -195,6 +196,7 @@ func BuiltinRoleSeeds() []RoleSeed {
 			Role:     "finance",
 			Inherits: []string{"readonly_auditor"},
 			Policies: []Policy{
+				{Object: "/admin/analytics/adsense/import", Action: "POST"},
 				{Object: "/admin/payments", Action: "GET"},
 				{Object: "/admin/payments/:id", Action: "GET"},
 				{Object: "/admin/payments/export", Action: "GET"},

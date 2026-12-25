@@ -52,6 +52,7 @@
             <div class="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <RouterLink
                 v-for="rp in relatedProducts"
+                v-product-analytics="rp.id"
                 :key="rp.id"
                 :to="`/products/${rp.slug}`"
                 class="group flex items-center gap-3 rounded-[14px] border bg-background p-2.5 pr-3.5 transition-colors hover:border-hairline-strong"

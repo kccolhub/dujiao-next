@@ -16,6 +16,7 @@
 import { computed, useTemplateRef, watch } from 'vue'
 import { useAppStore } from '../stores/app'
 import { requestAdSenseSlot } from '../utils/adSense'
+import { adSlotRegistration } from '../utils/storefrontAnalytics'
 
 const appStore = useAppStore()
 const slot = useTemplateRef('slot')
@@ -30,7 +31,13 @@ const ad = computed(() => {
   return { publisherID, slotID }
 })
 
-watch(slot, (element) => {
-  if (element && ad.value) void requestAdSenseSlot(element, ad.value.publisherID)
+watch(slot, async (element, _, onCleanup) => {
+  if (!element || !ad.value) return
+  const register = adSlotRegistration()
+  let active = true
+  let remove: (() => void) | undefined
+  onCleanup(() => { active = false; remove?.() })
+  const queued = await requestAdSenseSlot(element, ad.value.publisherID)
+  if (active && queued && element.isConnected) remove = register(element)
 }, { flush: 'post' })
 </script>

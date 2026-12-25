@@ -8,6 +8,7 @@ import (
 	settingsbootstrap "github.com/dujiao-next/internal/bootstrap/settingshttp"
 	"github.com/dujiao-next/internal/config"
 	affiliatetransport "github.com/dujiao-next/internal/modules/affiliate/transport/http"
+	analyticstransport "github.com/dujiao-next/internal/modules/analytics/transport/http"
 	apicredentialtransport "github.com/dujiao-next/internal/modules/apicredential/transport/http"
 	auditlogtransport "github.com/dujiao-next/internal/modules/auditlog/transport/http"
 	cardsecrettransport "github.com/dujiao-next/internal/modules/cardsecret/transport/http"
@@ -102,6 +103,7 @@ func registerAdminRoutes(
 	)
 
 	// 仪表盘
+	analyticstransport.RegisterAdminRoutes(authorized, c.AnalyticsService)
 	dashboardtransport.RegisterAdminRoutes(authorized, adminDashboardHandler)
 
 	// 商品 / 分类管理

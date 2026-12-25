@@ -2,6 +2,7 @@
   <!-- 精密规格横表行模式（与 AtelierCatalog 表头共用 atelierRowColsClass 保证严格对齐） -->
   <article
     v-if="row"
+    v-product-analytics="product.id"
     class="prism-row group relative cursor-pointer items-center gap-x-4 border-b px-4 py-3 transition-colors last:border-b-0 hover:bg-secondary/65 focus-visible:outline-2 focus-visible:outline-primary max-md:flex max-md:gap-3 md:px-5"
     :class="[atelierRowColsClass, soldOut && 'opacity-55']"
     :style="{ '--h': hue }"
@@ -118,6 +119,7 @@
   <!-- 方案 B 精密科技卡片模式：横向头像头区 + 真实简介 + 技术规格芯片 + 底部虚线价格与配置选购 -->
   <article
     v-else
+    v-product-analytics="product.id"
     class="prism-pcard prism-card group relative flex h-full cursor-pointer flex-col rounded-[16px] bg-card p-4.5 text-card-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     :class="soldOut && 'opacity-60'"
     :style="{ '--h': hue }"

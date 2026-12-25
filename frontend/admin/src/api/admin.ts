@@ -434,6 +434,13 @@ export const adminAPI = {
   rollbackSystemUpdate: (data?: { force?: boolean }) =>
     api.post('/admin/system/update/rollback', data ?? {}),
   restartSystemService: () => api.post('/admin/system/restart'),
+  getAnalyticsOverview: (days: 7 | 30) => api.get('/admin/analytics/overview', { params: { days } }),
+  importAdSense: (file: File, currency: string) => {
+    const data = new FormData()
+    data.append('file', file)
+    data.append('currency', currency)
+    return api.post('/admin/analytics/adsense/import', data)
+  },
   getDashboardOverview: (params?: Record<string, unknown>) => api.get('/admin/dashboard/overview', { params }),
   getDashboardTrends: (params?: Record<string, unknown>) => api.get('/admin/dashboard/trends', { params }),
   getDashboardRankings: (params?: Record<string, unknown>) => api.get('/admin/dashboard/rankings', { params }),

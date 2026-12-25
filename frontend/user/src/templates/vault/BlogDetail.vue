@@ -46,6 +46,7 @@
           <div class="grid gap-3.5 grid-cols-[repeat(auto-fill,minmax(220px,1fr))]">
             <RouterLink
               v-for="rp in relatedProducts"
+              v-product-analytics="rp.id"
               :key="rp.id"
               :to="`/products/${rp.slug}`"
               class="flex items-center gap-3.5 rounded-md border bg-secondary p-3 transition hover:-translate-y-0.5 hover:shadow-[var(--shadow)]"

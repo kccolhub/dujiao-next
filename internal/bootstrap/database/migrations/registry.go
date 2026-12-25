@@ -6,6 +6,7 @@ import (
 	"gorm.io/gorm"
 
 	affiliatedomain "github.com/dujiao-next/internal/modules/affiliate/domain"
+	analyticsdomain "github.com/dujiao-next/internal/modules/analytics/domain"
 	apicredentialdomain "github.com/dujiao-next/internal/modules/apicredential/domain"
 	auditlogdomain "github.com/dujiao-next/internal/modules/auditlog/domain"
 	cardsecretdomain "github.com/dujiao-next/internal/modules/cardsecret/domain"
@@ -55,6 +56,10 @@ func AutoMigrate() error {
 		&affiliatedomain.Click{},
 		&affiliatedomain.Commission{},
 		&affiliatedomain.WithdrawRequest{},
+		&analyticsdomain.Counter{},
+		&analyticsdomain.Marker{},
+		&analyticsdomain.AdAccount{},
+		&analyticsdomain.AdDay{},
 		&walletdomain.Account{},
 		&walletdomain.Transaction{},
 		&walletdomain.RechargeOrder{},

@@ -4,8 +4,10 @@ import (
 	"github.com/dujiao-next/internal/app/container"
 	"github.com/dujiao-next/internal/app/httpserver/middleware"
 	affiliatebootstrap "github.com/dujiao-next/internal/bootstrap/affiliate"
+	"github.com/dujiao-next/internal/cache"
 	"github.com/dujiao-next/internal/config"
 	affiliatetransport "github.com/dujiao-next/internal/modules/affiliate/transport/http"
+	analyticstransport "github.com/dujiao-next/internal/modules/analytics/transport/http"
 	apicredentialtransport "github.com/dujiao-next/internal/modules/apicredential/transport/http"
 	auditlogtransport "github.com/dujiao-next/internal/modules/auditlog/transport/http"
 	captchatransport "github.com/dujiao-next/internal/modules/captcha/transport/http"
@@ -75,6 +77,14 @@ func registerStorefrontRoutes(
 	// 公开接口
 	public := storefront.Group("/public")
 	{
+		analyticsRule := middleware.RateLimitRule{
+			Prefix:        cache.ScopeKey(loginRule.Prefix + ":analytics"),
+			WindowSeconds: 60, MaxRequests: 120, BlockSeconds: 60, MessageKey: "error.rate_limited",
+		}
+		analyticstransport.RegisterPublicRoutes(public, c.AnalyticsService,
+			middleware.RequireMainTenantForResellerConsole(),
+			middleware.RateLimitMiddleware(redisClient, analyticsRule, middleware.KeyByPrivateIP(cfg.App.SecretKey)),
+		)
 		publicconfigtransport.RegisterPublicRoutes(public, publicConfigHandler)
 		producthttp.RegisterPublicRoutes(public, publicCatalogHandler)
 		categoryhttp.RegisterPublicRoutes(public, publicCategoryHandler)

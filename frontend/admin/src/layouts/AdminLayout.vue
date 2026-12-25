@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, RouterView, RouterLink } from 'vue-router'
 import {
   LayoutDashboard,
+  ChartNoAxesCombined,
   LogOut,
   ShoppingBag,
   CreditCard,
@@ -586,17 +587,13 @@ watch(
 )
 
 const normalizedSearch = computed(() => navSearch.value.trim().toLowerCase())
-const dashboardNavLabel = computed(() => t('admin.navItems.dashboard'))
-
-const showDashboardNav = computed(() => {
-  const keyword = normalizedSearch.value
-  if (!keyword) {
-    return true
-  }
-  const label = dashboardNavLabel.value.toLowerCase()
-  const groupLabel = t('admin.navGroups.dashboard').toLowerCase()
-  return label.includes(keyword) || groupLabel.includes(keyword)
-})
+const overviewItems = computed(() => [
+  { label: t('admin.navItems.dashboard'), to: '/', icon: LayoutDashboard },
+  { label: t('admin.analytics.title'), to: '/analytics', icon: ChartNoAxesCombined, permission: 'GET:/admin/analytics/overview' },
+].filter(item => authStore.hasPermission(item.permission)))
+const filteredOverviewItems = computed(() => overviewItems.value.filter(item =>
+  item.label.toLowerCase().includes(normalizedSearch.value)
+))
 
 const filteredNavGroups = computed<NavGroup[]>(() => {
   const keyword = normalizedSearch.value
@@ -786,16 +783,17 @@ onBeforeUnmount(() => {
           <!-- Expanded mode -->
           <template v-if="!sidebarCollapsed">
             <RouterLink
-              v-if="showDashboardNav"
-              to="/"
+              v-for="item in filteredOverviewItems"
+              :key="item.to"
+              :to="item.to"
               class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors"
-              :class="isItemActive('/') ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70'"
+              :class="isItemActive(item.to) ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70'"
             >
-              <LayoutDashboard class="h-4 w-4 shrink-0" />
-              <span>{{ dashboardNavLabel }}</span>
+              <component :is="item.icon" class="h-4 w-4 shrink-0" />
+              <span>{{ item.label }}</span>
             </RouterLink>
             <div
-              v-if="!showDashboardNav && filteredNavGroups.length === 0"
+              v-if="!filteredOverviewItems.length && !filteredNavGroups.length"
               class="rounded-lg border border-dashed border-border px-3 py-4 text-xs text-muted-foreground"
             >
               {{ t('admin.navSearch.empty') }}
@@ -833,12 +831,14 @@ onBeforeUnmount(() => {
           <!-- Collapsed mode: icon-only -->
           <template v-else>
             <RouterLink
-              to="/"
+              v-for="item in overviewItems"
+              :key="item.to"
+              :to="item.to"
               class="flex items-center justify-center rounded-lg p-2 transition-colors"
-              :class="isItemActive('/') ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70'"
-              :title="dashboardNavLabel"
+              :class="isItemActive(item.to) ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70'"
+              :title="item.label"
             >
-              <LayoutDashboard class="h-4 w-4 shrink-0" />
+              <component :is="item.icon" class="h-4 w-4 shrink-0" />
             </RouterLink>
             <template v-for="group in navGroups" :key="`collapsed-${group.id}`">
               <div class="my-1 border-t border-border/50" />
@@ -902,16 +902,17 @@ onBeforeUnmount(() => {
           </div>
           <nav class="px-3 pb-3 space-y-2 flex-1 overflow-y-auto">
             <RouterLink
-              v-if="showDashboardNav"
-              to="/"
+              v-for="item in filteredOverviewItems"
+              :key="item.to"
+              :to="item.to"
               class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors"
-              :class="isItemActive('/') ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70'"
+              :class="isItemActive(item.to) ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70'"
             >
-              <LayoutDashboard class="h-4 w-4 shrink-0" />
-              <span>{{ dashboardNavLabel }}</span>
+              <component :is="item.icon" class="h-4 w-4 shrink-0" />
+              <span>{{ item.label }}</span>
             </RouterLink>
             <div
-              v-if="!showDashboardNav && filteredNavGroups.length === 0"
+              v-if="!filteredOverviewItems.length && !filteredNavGroups.length"
               class="rounded-lg border border-dashed border-border px-3 py-4 text-xs text-muted-foreground"
             >
               {{ t('admin.navSearch.empty') }}

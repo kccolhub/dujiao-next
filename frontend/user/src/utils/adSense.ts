@@ -22,16 +22,18 @@ function loadAdSense(publisherID: string): Promise<void> {
   return scriptReady
 }
 
-export async function requestAdSenseSlot(element: HTMLElement, publisherID: string): Promise<void> {
+export async function requestAdSenseSlot(element: HTMLElement, publisherID: string): Promise<boolean> {
   try {
     await loadAdSense(publisherID)
     // The article may have been replaced while the script was loading.
-    if (!element.isConnected) return
+    if (!element.isConnected) return false
 
     const adWindow = window as Window & { adsbygoogle?: Record<string, never>[] }
     const queue = adWindow.adsbygoogle ??= []
     queue.push({})
+    return true
   } catch {
     // The article remains readable if the script is blocked or cannot serve an ad.
+    return false
   }
 }

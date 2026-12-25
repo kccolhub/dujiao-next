@@ -1,9 +1,15 @@
 package container
 
 import (
+	"strings"
+
 	catalogmappingbootstrap "github.com/dujiao-next/internal/bootstrap/catalogmapping"
 	telegrambroadcast "github.com/dujiao-next/internal/bootstrap/telegrambroadcast"
+	"github.com/dujiao-next/internal/cache"
+	"github.com/dujiao-next/internal/constants"
 	"github.com/dujiao-next/internal/logger"
+	analyticsapp "github.com/dujiao-next/internal/modules/analytics/application"
+	"github.com/dujiao-next/internal/modules/analytics/infrastructure/presence"
 	apicredentialapp "github.com/dujiao-next/internal/modules/apicredential/application"
 	auditlogapp "github.com/dujiao-next/internal/modules/auditlog/application"
 	channelclientapp "github.com/dujiao-next/internal/modules/channelclient/application"
@@ -48,6 +54,11 @@ func (c *Container) initIntegrationServices() {
 	c.AuthzAuditService = auditlogapp.NewAuthzService(c.AuthzAuditLogRepo)
 	c.AdminLoginLogService = auditlogapp.NewAdminLoginService(c.AdminLoginLogRepo)
 	c.NotificationLogService = notificationapp.NewLogService(c.NotificationLogRepo)
+	prefix := strings.TrimSpace(c.Config.Redis.Prefix)
+	if prefix == "" {
+		prefix = constants.RedisPrefixDefault
+	}
+	c.AnalyticsService = analyticsapp.NewService(c.AnalyticsRepo, presence.New(cache.Client(), cache.ScopeKey(prefix+":analytics:online")))
 	c.DashboardService = dashboardapp.NewService(c.DashboardRepo, c.SettingService)
 	telegramNotifyService := notifyapp.NewService(c.SettingService, c.Config.TelegramAuth, notifybotapi.New())
 	c.NotificationService = notificationapp.NewService(
