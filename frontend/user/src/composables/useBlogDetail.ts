@@ -1,16 +1,12 @@
-import { ref, onMounted, onUnmounted, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '../stores/app'
 import { postAPI } from '../api'
-import { debounceAsync } from '../utils/debounce'
 import { useLocalized } from './useProduct'
 import { usePageSeo } from './usePageSeo'
 
-/**
- * 文章/公告详情共享逻辑（classic + vault 双模板共用）。
- * 完整保留原 views/BlogDetail.vue 的行为，仅抽离为 composable。
- */
+// 文章/公告详情共享逻辑。
 export function useBlogDetail() {
   const route = useRoute()
   const { t } = useI18n()
@@ -55,29 +51,24 @@ export function useBlogDetail() {
     return post.value.type === 'notice' ? t('blogDetail.backToNotice') : t('blogDetail.backToBlog')
   })
 
-  const loadPost = async () => {
+  watch(() => route.name === 'blog-detail' ? route.params.slug : undefined, async (slug, _, onCleanup) => {
+    if (typeof slug !== 'string' || !slug) return
+
+    let active = true
+    onCleanup(() => { active = false })
     loading.value = true
     try {
-      const slug = route.params.slug as string
       const response = await postAPI.detail(slug)
-      post.value = response.data.data || null
+      if (active) post.value = response.data.data || null
     } catch (error) {
-      console.error('Failed to load post:', error)
-      post.value = null
+      if (active) {
+        console.error('Failed to load post:', error)
+        post.value = null
+      }
     } finally {
-      loading.value = false
+      if (active) loading.value = false
     }
-  }
-
-  const debouncedLoadPost = debounceAsync(loadPost, 300)
-
-  onMounted(() => {
-    loadPost()
-  })
-
-  onUnmounted(() => {
-    debouncedLoadPost.cancel()
-  })
+  }, { immediate: true })
 
   return {
     loading,

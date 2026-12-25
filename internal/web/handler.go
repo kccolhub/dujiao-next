@@ -14,7 +14,7 @@ import (
 )
 
 // 保留路径，不能与 admin path 冲突或互为前缀。
-var reservedPaths = []string{"/api", "/uploads", "/health"}
+var reservedPaths = []string{"/api", "/uploads", "/health", "/ads.txt"}
 
 // isReservedPath 报告请求路径是否落在后端保留前缀之下。
 func isReservedPath(p string) bool {
@@ -48,7 +48,7 @@ var adminPathSegment = regexp.MustCompile(`^[A-Za-z0-9._~@-]+$`)
 //   - 不能为 "/"（会与 user SPA 兜底冲突）
 //   - 不能以 "/" 结尾
 //   - 每一段只能由字母、数字、'-'、'_' 组成（不允许 Gin 的 ':'、'*' 等路由元字符）
-//   - 不能等于、不能是、也不能拥有 "/api"、"/uploads"、"/health" 任一作为前缀
+//   - 不能与后端保留路径相同或互为前缀
 func ValidateAdminPath(p string) error {
 	if !strings.HasPrefix(p, "/") {
 		return fmt.Errorf("web.admin_path must start with '/', got %q", p)

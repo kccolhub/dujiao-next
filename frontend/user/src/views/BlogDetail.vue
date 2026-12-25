@@ -37,6 +37,8 @@
             class="prose max-w-none theme-prose mt-8 border-t pt-8 dark:prose-invert md:prose-lg"
           ></div>
 
+          <BlogAdSense v-if="post.type === 'blog' && getLocalizedText(post.content)" />
+
           <section v-if="relatedProducts.length" class="mt-10 border-t pt-8">
             <h2 class="text-[17px] font-bold">{{ t('blog.relatedProducts') }}</h2>
             <div class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -82,6 +84,7 @@ import { useI18n } from 'vue-i18n'
 import { AlertCircle, ChevronLeft, ChevronRight } from 'lucide-vue-next'
 import { getImageUrl } from '../utils/image'
 import { processHtmlForDisplay } from '../utils/content'
+import BlogAdSense from '../components/BlogAdSense.vue'
 import { Button } from '@/components/ui/button'
 import { useBlogDetail } from '../composables/useBlogDetail'
 

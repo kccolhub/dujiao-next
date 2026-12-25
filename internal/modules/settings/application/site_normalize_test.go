@@ -11,6 +11,41 @@ import (
 	settingscontract "github.com/dujiao-next/internal/modules/settings/contract"
 )
 
+func TestUpdateBlogAdSenseSetting(t *testing.T) {
+	svc := NewService(newMockSettingRepo())
+	configured := map[string]interface{}{
+		"enabled":      false,
+		"publisher_id": "ca-pub-1234567890123456",
+		"slot_id":      "",
+	}
+	result, err := svc.UpdateWithEffects(constants.SettingKeySiteConfig, map[string]interface{}{
+		constants.SettingFieldBlogAdSense: map[string]interface{}{
+			"publisher_id": " ca-pub-1234567890123456 ",
+		},
+	})
+	if err != nil || !result.HasEffect(EffectInvalidatePublicConfigCache) {
+		t.Fatalf("save pre-review settings: result=%+v err=%v", result, err)
+	}
+	if got := result.Value[constants.SettingFieldBlogAdSense]; !reflect.DeepEqual(got, configured) {
+		t.Fatalf("unexpected saved settings: %+v", got)
+	}
+
+	configured["enabled"] = true
+	_, err = svc.Update(constants.SettingKeySiteConfig, map[string]interface{}{constants.SettingFieldBlogAdSense: configured})
+	var fieldErr *SettingFieldError
+	if !errors.As(err, &fieldErr) || fieldErr.Field != "blog_adsense_slot_id" {
+		t.Fatalf("enable without ad unit: %v", err)
+	}
+	configured["slot_id"] = "0123456789"
+	if _, err := svc.Update(constants.SettingKeySiteConfig, map[string]interface{}{constants.SettingFieldBlogAdSense: configured}); err != nil {
+		t.Fatalf("enable valid ad unit: %v", err)
+	}
+	public, err := svc.GetConfig(nil)
+	if err != nil || !reflect.DeepEqual(public[constants.SettingFieldBlogAdSense], configured) {
+		t.Fatalf("unexpected public configuration: %+v, %v", public, err)
+	}
+}
+
 func TestUpdateOrderSettingNormalized(t *testing.T) {
 	repo := newMockSettingRepo()
 	svc := NewService(repo)

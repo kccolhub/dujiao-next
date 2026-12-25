@@ -1,11 +1,12 @@
 package settingsapp
 
 import (
-	settingsvalue "github.com/dujiao-next/internal/modules/settings/schema/value"
 	"regexp"
 	"strings"
 
 	"github.com/dujiao-next/internal/constants"
+	settingsstorefront "github.com/dujiao-next/internal/modules/settings/schema/storefront"
+	settingsvalue "github.com/dujiao-next/internal/modules/settings/schema/value"
 	"github.com/dujiao-next/internal/shared/contactlink"
 	"github.com/dujiao-next/internal/shared/jsonmap"
 )
@@ -47,6 +48,12 @@ func normalizeSiteSetting(value map[string]interface{}) jsonmap.JSON {
 	normalized[constants.SettingFieldSiteCurrency] = normalizeSiteCurrency(value[constants.SettingFieldSiteCurrency])
 	normalized["template_mode"] = normalizeSiteTemplateMode(value["template_mode"])
 	normalized[constants.SettingFieldStorefrontTemplate] = normalizeStorefrontTemplate(value[constants.SettingFieldStorefrontTemplate])
+	adSense := settingsstorefront.DecodeBlogAdSenseSetting(value[constants.SettingFieldBlogAdSense])
+	normalized[constants.SettingFieldBlogAdSense] = map[string]interface{}{
+		"enabled":      adSense.Enabled,
+		"publisher_id": adSense.PublisherID,
+		"slot_id":      adSense.SlotID,
+	}
 
 	if raw, ok := value["languages"]; ok {
 		normalized["languages"] = normalizeSiteLanguages(raw)
@@ -149,7 +156,7 @@ func (e *SettingFieldError) Error() string {
 	return "setting field invalid: " + e.Field
 }
 
-// validateSiteSetting 与分销站共用客服链接规则，避免两个入口对同一值给出不同结果。
+// validateSiteSetting 校验站点配置；客服链接规则与分销站共用。
 func validateSiteSetting(value jsonmap.JSON) error {
 	contact, _ := value["contact"].(map[string]interface{})
 	if telegram, _ := contact["telegram"].(string); telegram != "" && !contactlink.IsTelegram(telegram) {
@@ -157,6 +164,13 @@ func validateSiteSetting(value jsonmap.JSON) error {
 	}
 	if whatsApp, _ := contact["whatsapp"].(string); whatsApp != "" && !contactlink.IsWhatsApp(whatsApp) {
 		return &SettingFieldError{Field: "contact_whatsapp"}
+	}
+	adSense := settingsstorefront.DecodeBlogAdSenseSetting(value[constants.SettingFieldBlogAdSense])
+	if (adSense.Enabled || adSense.PublisherID != "") && !adSense.HasValidPublisherID() {
+		return &SettingFieldError{Field: "blog_adsense_publisher_id"}
+	}
+	if (adSense.Enabled || adSense.SlotID != "") && !adSense.HasValidSlotID() {
+		return &SettingFieldError{Field: "blog_adsense_slot_id"}
 	}
 	return nil
 }

@@ -37,6 +37,8 @@
         ></div>
 
         <!-- 相关商品 -->
+        <BlogAdSense v-if="post.type === 'blog' && getLocalizedText(post.content)" />
+
         <section v-if="relatedProducts.length" class="mt-9 border-t pt-7">
           <h2 class="mb-[18px] flex items-center gap-3 text-[21px] font-bold">
             <span class="h-6 w-[5px] flex-none rounded-full bg-primary"></span>{{ t('blog.relatedProducts') }}
@@ -86,6 +88,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { getImageUrl } from '../../utils/image'
 import { processHtmlForDisplay } from '../../utils/content'
+import BlogAdSense from '../../components/BlogAdSense.vue'
 import { useBlogDetail } from '../../composables/useBlogDetail'
 
 const { t } = useI18n()

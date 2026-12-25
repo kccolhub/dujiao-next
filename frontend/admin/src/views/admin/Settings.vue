@@ -219,6 +219,11 @@ const form = reactive({
     privacy: createLocalizedField(),
   },
   scripts: [] as SiteScriptItem[],
+  blog_adsense: {
+    enabled: false,
+    publisher_id: '',
+    slot_id: '',
+  },
   footer_links: [] as FooterLinkItem[],
   storefront_template: 'classic' as 'classic' | 'vault' | 'atelier',
   template_mode: 'card' as 'card' | 'list',
@@ -452,6 +457,11 @@ const fetchSettings = async () => {
       const scripts = normalizeSiteScripts(data.scripts)
       form.scripts.splice(0, form.scripts.length, ...scripts)
 
+      const adSense = data.blog_adsense as Record<string, unknown> | undefined
+      form.blog_adsense.enabled = adSense?.enabled === true
+      form.blog_adsense.publisher_id = String(adSense?.publisher_id ?? '')
+      form.blog_adsense.slot_id = String(adSense?.slot_id ?? '')
+
       const footerLinks = normalizeFooterLinks(data.footer_links)
       form.footer_links.splice(0, form.footer_links.length, ...footerLinks)
 
@@ -621,6 +631,7 @@ const saveSiteSettings = async () => {
       about: form.about,
       legal: form.legal,
       scripts: form.scripts,
+      blog_adsense: form.blog_adsense,
       footer_links: form.footer_links,
       storefront_template: form.storefront_template,
       template_mode: form.template_mode,
@@ -799,6 +810,19 @@ const saveSettings = async () => {
     } else if (currentTab.value === 'dashboard') {
       await saveDashboardSettings()
     } else {
+      const adSense = form.blog_adsense
+      const publisherID = adSense.publisher_id.trim()
+      const slotID = adSense.slot_id.trim()
+      if ((adSense.enabled || publisherID) && !/^ca-pub-[0-9]{16}$/.test(publisherID)) {
+        notifyError(t('admin.settings.blogAdSense.invalidPublisherID'))
+        return
+      }
+      if ((adSense.enabled || slotID) && !/^[0-9]{1,20}$/.test(slotID)) {
+        notifyError(t('admin.settings.blogAdSense.invalidSlotID'))
+        return
+      }
+      adSense.publisher_id = publisherID
+      adSense.slot_id = slotID
       await saveRegistrationSettings()
       await saveOrderSettings()
       await saveSiteSettings()
@@ -1135,6 +1159,28 @@ onMounted(() => {
             <div class="space-y-2">
               <label class="text-xs font-medium text-muted-foreground">{{ t('admin.settings.scripts.code') }}</label>
               <Textarea v-model="script.code" rows="7" class="font-mono text-xs" :placeholder="t('admin.settings.scripts.codePlaceholder')" />
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="rounded-xl border border-border bg-card">
+        <div class="border-b border-border bg-muted/40 px-6 py-4">
+          <h2 class="text-lg font-semibold">{{ t('admin.settings.blogAdSense.title') }}</h2>
+          <p class="mt-1 text-xs text-muted-foreground">{{ t('admin.settings.blogAdSense.description') }}</p>
+        </div>
+        <div class="space-y-4 p-6">
+          <div class="flex items-center gap-2">
+            <Switch id="blog-adsense-enabled" v-model="form.blog_adsense.enabled" />
+            <Label for="blog-adsense-enabled">{{ t('admin.settings.blogAdSense.enabled') }}</Label>
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div class="space-y-2">
+              <Label for="blog-adsense-publisher">{{ t('admin.settings.blogAdSense.publisherID') }}</Label>
+              <Input id="blog-adsense-publisher" v-model="form.blog_adsense.publisher_id" placeholder="ca-pub-0000000000000000" />
+            </div>
+            <div class="space-y-2">
+              <Label for="blog-adsense-slot">{{ t('admin.settings.blogAdSense.slotID') }}</Label>
+              <Input id="blog-adsense-slot" v-model="form.blog_adsense.slot_id" inputmode="numeric" placeholder="0000000000" />
             </div>
           </div>
         </div>

@@ -49,6 +49,7 @@ import (
 	procurementtransport "github.com/dujiao-next/internal/modules/procurement/transport/http"
 	promotiontransport "github.com/dujiao-next/internal/modules/promotion/transport/http"
 	settingstransport "github.com/dujiao-next/internal/modules/settings/transport/http"
+	publicconfigtransport "github.com/dujiao-next/internal/modules/settings/transport/http/public"
 	sitemapbrand "github.com/dujiao-next/internal/modules/sitemap/infrastructure/settingsbrand"
 	sitemaptransport "github.com/dujiao-next/internal/modules/sitemap/transport/http"
 	telegramchanneltransport "github.com/dujiao-next/internal/modules/telegram/channelbot/transport/http"
@@ -267,6 +268,7 @@ func SetupRouter(cfg *config.Config, c *container.Container) *gin.Engine {
 
 	// SEO 资源（动态生成）。
 	sitemaptransport.RegisterRoutes(r, sitemaptransport.NewHandler(c.SitemapService, sitemapbrand.New(c.SettingService)))
+	publicconfigtransport.RegisterAdsTxtRoutes(r.Group("", middleware.ResellerTenantMiddleware(c.ResellerDomainResolver)), publicConfigHandler)
 
 	apiV1 := r.Group("/api/v1")
 	// 允许爬虫抓取公开接口用于渲染，但 JSON 响应本身不应进入搜索索引

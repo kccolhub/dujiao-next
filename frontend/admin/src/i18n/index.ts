@@ -3310,6 +3310,15 @@ const messages = {
           codePlaceholder: '可填写纯 JS 或完整 <script ...></script> 标签',
           maxScriptsHint: '脚本数量最多支持 {max} 条',
         },
+        blogAdSense: {
+          title: '博客 AdSense 广告',
+          description: '在每篇博客正文末尾展示一个响应式展示广告。保存发布商 ID 后可访问 /ads.txt。',
+          enabled: '启用博客广告',
+          publisherID: '发布商 ID（data-ad-client）',
+          slotID: '广告单元 ID（data-ad-slot）',
+          invalidPublisherID: '请输入 ca-pub- 开头、后接 16 位数字的 AdSense 发布商 ID',
+          invalidSlotID: '请输入 1 到 20 位数字的 AdSense 广告单元 ID',
+        },
         about: {
           title: '关于我们配置',
           subtitle: '配置前台 About 页面内容（{lang}）',
@@ -8002,6 +8011,15 @@ const messages = {
           codePlaceholder: '可填寫純 JS 或完整 <script ...></script> 標籤',
           maxScriptsHint: '腳本數量最多支援 {max} 條',
         },
+        blogAdSense: {
+          title: '部落格 AdSense 廣告',
+          description: '在每篇部落格正文末尾顯示一則回應式多媒體廣告。儲存發布商 ID 後即可存取 /ads.txt。',
+          enabled: '啟用部落格廣告',
+          publisherID: '發布商 ID（data-ad-client）',
+          slotID: '廣告單元 ID（data-ad-slot）',
+          invalidPublisherID: '請輸入 ca-pub- 開頭、後接 16 位數字的 AdSense 發布商 ID',
+          invalidSlotID: '請輸入 1 至 20 位數字的 AdSense 廣告單元 ID',
+        },
         about: {
           title: '關於我們配置',
           subtitle: '配置前台 About 頁面內容（{lang}）',
@@ -12693,6 +12711,15 @@ const messages = {
           code: 'Code snippet',
           codePlaceholder: 'Paste plain JS or full <script ...></script> tag',
           maxScriptsHint: 'A maximum of {max} scripts is supported',
+        },
+        blogAdSense: {
+          title: 'Blog AdSense ad',
+          description: 'Show one responsive display ad below each blog post. Saving a publisher ID makes /ads.txt available.',
+          enabled: 'Enable blog ads',
+          publisherID: 'Publisher ID (data-ad-client)',
+          slotID: 'Ad unit ID (data-ad-slot)',
+          invalidPublisherID: 'Enter an AdSense publisher ID with ca-pub- followed by 16 digits',
+          invalidSlotID: 'Enter an AdSense ad unit ID with 1 to 20 digits',
         },
         about: {
           title: 'About Page Settings',

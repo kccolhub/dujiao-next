@@ -370,6 +370,7 @@ func (s *SiteConfigService) ApplyPublicConfigOverlay(ctx context.Context, tenant
 	}
 	// 主站的统计/客服等自定义脚本不能在白标分销站上运行，否则主站能看到分销站顾客
 	out["scripts"] = []interface{}{}
+	delete(out, constants.SettingFieldBlogAdSense)
 	brand, _ := out["brand"].(map[string]interface{})
 	if brand == nil {
 		brand = map[string]interface{}{}

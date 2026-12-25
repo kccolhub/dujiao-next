@@ -2,6 +2,7 @@ package publicconfighttp
 
 import (
 	"context"
+	"net/http"
 	"strings"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 
 	"github.com/dujiao-next/internal/constants"
 	reseller "github.com/dujiao-next/internal/modules/reseller/contract"
+	settingsstorefront "github.com/dujiao-next/internal/modules/settings/schema/storefront"
 	"github.com/dujiao-next/internal/platform/http/response"
 	"github.com/dujiao-next/internal/shared/jsonmap"
 	"github.com/dujiao-next/internal/version"
@@ -244,6 +246,27 @@ func (h *Handler) GetConfig(c *gin.Context) {
 	data["server_time"] = time.Now().UnixMilli()
 	data["app_version"] = version.Version
 	response.Success(c, data)
+}
+
+// GetAdsTxt serves the main site's authorized seller record, including during site review.
+func (h *Handler) GetAdsTxt(c *gin.Context) {
+	c.Header("Cache-Control", "no-cache")
+	tenant, _ := reseller.TenantFromContext(c.Request.Context())
+	if tenant.ResellerID != nil {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	data, err := h.settings.GetConfig(nil)
+	if err != nil {
+		c.Status(http.StatusInternalServerError)
+		return
+	}
+	adsTxt := settingsstorefront.DecodeBlogAdSenseSetting(data[constants.SettingFieldBlogAdSense]).AdsTxt()
+	if adsTxt == "" {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	c.String(http.StatusOK, "%s", adsTxt)
 }
 
 func stringValue(value interface{}) string {

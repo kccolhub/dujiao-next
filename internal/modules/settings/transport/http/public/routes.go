@@ -9,3 +9,8 @@ func RegisterPublicRoutes(public gin.IRoutes, handler *Handler) {
 	}
 	public.GET("/config", handler.GetConfig)
 }
+
+func RegisterAdsTxtRoutes(root gin.IRoutes, handler *Handler) {
+	root.GET("/ads.txt", handler.GetAdsTxt)
+	root.HEAD("/ads.txt", handler.GetAdsTxt)
+}
