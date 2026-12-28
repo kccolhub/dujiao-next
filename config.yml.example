@@ -11,6 +11,9 @@ server:
   host: 0.0.0.0
   port: 8080
   mode: debug  # debug 或 release
+  # 仅在所有入口均受控且网关覆盖转发头时启用。开启后忽略 trusted_proxies，
+  # 直连服务的请求也能通过转发头指定客户端 IP。
+  trust_all_proxies: false
   # 仅信任实际反向代理的地址或网段。留空表示完全不信任转发头、直接使用 TCP 来源地址。
   # 同机 Nginx 使用下面默认值；Docker/CDN 部署必须改成真实代理网段，禁止配置 0.0.0.0/0 或 ::/0。
   trusted_proxies:

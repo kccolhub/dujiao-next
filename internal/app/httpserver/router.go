@@ -65,7 +65,7 @@ func SetupRouter(cfg *config.Config, c *container.Container) *gin.Engine {
 		log = logger.Init(cfg.Server.Mode, cfg.Log.ToLoggerOptions())
 	}
 	r := gin.New()
-	if err := configureTrustedProxies(r, cfg.Server.TrustedProxies); err != nil {
+	if err := configureServerProxies(r, cfg.Server); err != nil {
 		panic(fmt.Errorf("server.trusted_proxies 配置错误: %w", err))
 	}
 	captchaVerifier := captchahttp.NewVerifier(c.CaptchaService)
@@ -303,6 +303,14 @@ func SetupRouter(cfg *config.Config, c *container.Container) *gin.Engine {
 	}
 
 	return r
+}
+
+func configureServerProxies(engine *gin.Engine, server config.ServerConfig) error {
+	if server.TrustAllProxies {
+		// The ingress must replace both forwarded IP headers with a single address.
+		return engine.SetTrustedProxies([]string{"0.0.0.0/0", "::/0"})
+	}
+	return configureTrustedProxies(engine, server.TrustedProxies)
 }
 
 func configureTrustedProxies(engine *gin.Engine, trustedProxies []string) error {
