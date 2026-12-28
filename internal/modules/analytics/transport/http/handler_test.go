@@ -2,14 +2,16 @@ package analyticshttp
 
 import (
 	"context"
-	"github.com/dujiao-next/internal/modules/analytics/application"
-	"github.com/dujiao-next/internal/modules/analytics/contract"
-	"github.com/gin-gonic/gin"
-	"github.com/stretchr/testify/require"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/dujiao-next/internal/modules/analytics/application"
+	"github.com/dujiao-next/internal/modules/analytics/contract"
+
+	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/require"
 )
 
 type recorder struct {
@@ -36,6 +38,9 @@ func TestEventsIngress(t *testing.T) {
 		req.Header.Set("Origin", origin)
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("CF-IPCountry", "CN")
+		req.Header.Set("CF-Region", "Guangdong")
+		req.Header.Set("CF-Region-Code", "GD")
+		req.Header.Set("CF-IPCity", "Shenzhen")
 		req.Header.Set("X-Forwarded-For", "192.0.2.1")
 		req.Header.Set("DNT", dnt)
 		w := httptest.NewRecorder()
@@ -53,6 +58,9 @@ func TestEventsIngress(t *testing.T) {
 	require.Equal(t, 204, post(valid, trusted, origin, "").Code)
 	require.Equal(t, 204, post(valid, "192.0.2.2:8000", origin, "").Code)
 	require.Len(t, r.batches, 2)
+	require.Equal(t, "Shenzhen", r.batches[0].City)
+	require.Empty(t, r.batches[1].Region)
+	require.Empty(t, r.batches[1].City)
 	require.Equal(t, "CN", r.batches[0].Country)
 	require.Equal(t, "unknown", r.batches[1].Country)
 }

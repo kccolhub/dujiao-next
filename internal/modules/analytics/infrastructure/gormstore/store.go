@@ -12,6 +12,7 @@ import (
 	"github.com/dujiao-next/internal/constants"
 	"github.com/dujiao-next/internal/modules/analytics/contract"
 	"github.com/dujiao-next/internal/modules/analytics/domain"
+
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -79,6 +80,16 @@ func (s *Store) Record(ctx context.Context, now time.Time, batch contract.Batch)
 			counts[domain.Counter{Date: date, Metric: "source", Label: batch.Source}] = pv
 			counts[domain.Counter{Date: date, Metric: "device", Label: batch.Device}] = pv
 			counts[domain.Counter{Date: date, Metric: "country", Label: batch.Country}] = pv
+			// Keep country and subdivision in the key to separate identically named cities.
+			if batch.Country != "unknown" {
+				prefix := batch.Country + "|" + batch.RegionCode + "|" + batch.Region
+				if batch.Region != "" || batch.RegionCode != "" {
+					counts[domain.Counter{Date: date, Metric: "region", Label: prefix}] = pv
+				}
+				if batch.City != "" {
+					counts[domain.Counter{Date: date, Metric: "city", Label: prefix + "|" + batch.City}] = pv
+				}
+			}
 		}
 		rows := make([]domain.Counter, 0, len(counts))
 		for key, total := range counts {

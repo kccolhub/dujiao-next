@@ -12,6 +12,8 @@ import (
 	"github.com/dujiao-next/internal/modules/analytics/contract"
 	"github.com/dujiao-next/internal/platform/http/ginutil"
 	"github.com/dujiao-next/internal/platform/http/response"
+	"github.com/dujiao-next/internal/shared/visitorgeo"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -39,14 +41,13 @@ func (h Handler) record(c *gin.Context) {
 	decoder := json.NewDecoder(http.MaxBytesReader(c.Writer, c.Request.Body, 16<<10))
 	decoder.DisallowUnknownFields()
 	if c.ContentType() != "application/json" || sameOrigin.Check(c.Request) != nil ||
-		decoder.Decode(&b) != nil || decoder.Decode(new(any)) != io.EOF || b.Country != "" {
+		decoder.Decode(&b) != nil || decoder.Decode(new(any)) != io.EOF {
 		invalid(c, "error.bad_request")
 		return
 	}
 	// Only use the edge hint for requests forwarded by a configured trusted proxy.
-	if c.ClientIP() != c.RemoteIP() {
-		b.Country = c.GetHeader("CF-IPCountry")
-	}
+	loc := visitorgeo.Read(c)
+	b.Country, b.Region, b.RegionCode, b.City = loc.Country, loc.Region, loc.RegionCode, loc.City
 	if err := h.service.Record(c.Request.Context(), b); err != nil {
 		if errors.Is(err, application.ErrInvalid) {
 			invalid(c, "error.bad_request")

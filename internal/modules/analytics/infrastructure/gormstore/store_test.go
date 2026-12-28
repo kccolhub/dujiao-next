@@ -9,6 +9,7 @@ import (
 
 	"github.com/dujiao-next/internal/modules/analytics/contract"
 	"github.com/dujiao-next/internal/modules/analytics/domain"
+
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 )
@@ -46,7 +47,7 @@ func setup(t *testing.T) (*Store, time.Time) {
 func TestDailyCountersAndDeduplication(t *testing.T) {
 	store, start := setup(t)
 	ctx := t.Context()
-	batch := contract.Batch{VisitorID: "hash", Source: "direct", Country: "CN", Device: "mobile", Events: []contract.Event{
+	batch := contract.Batch{VisitorID: "hash", Source: "direct", Country: "CN", Region: "Guangdong", RegionCode: "GD", City: "Shenzhen", Device: "mobile", Events: []contract.Event{
 		{ID: "a", Type: "page_view"}, {ID: "a", Type: "page_view"},
 		{ID: "b", Type: "product_click", TargetID: 1}, {ID: "c", Type: "product_impression", TargetID: 1},
 		{ID: "d", Type: "article_view", TargetID: 2}, {ID: "e", Type: "read_time", TargetID: 2, Seconds: 9},
@@ -91,6 +92,7 @@ func TestDailyCountersAndDeduplication(t *testing.T) {
 		!slices.Equal(got.Articles, []contract.Article{{ID: 2, Title: "文章", Views: 1, ReadSeconds: 9}}) ||
 		!slices.Equal(got.Sources, []contract.Dimension{{Key: "direct", Count: 4}}) ||
 		!slices.Equal(got.Devices, []contract.Dimension{{Key: "mobile", Count: 4}}) ||
+		!slices.Equal(got.Regions, []contract.Dimension{{Key: "CN|GD|Guangdong", Count: 4}}) || !slices.Equal(got.Cities, []contract.Dimension{{Key: "CN|GD|Guangdong|Shenzhen", Count: 4}}) ||
 		!slices.Equal(got.Countries, []contract.Dimension{{Key: "CN", Count: 4}}) || got.Adsense.Connected {
 		t.Fatalf("unexpected overview: %+v", got)
 	}

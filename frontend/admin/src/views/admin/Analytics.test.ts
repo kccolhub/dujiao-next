@@ -29,6 +29,7 @@ const overview = (): AnalyticsOverview => ({
   articles: [{ id: 3, title: 'New post', views: 4, read_seconds: 50 }],
   devices: [{ key: 'desktop', count: 44 }], sources: [{ key: 'direct', count: 44 }],
   countries: [{ key: 'CN', count: 44 }],
+  regions: [{ key: 'CN|GD|Guangdong', count: 42 }], cities: [{ key: 'CN|GD|Guangdong|Shenzhen', count: 40 }],
   adsense: { connected: false, currency: '', as_of: '', impressions: 0, revenue: 0, daily: [] },
 })
 let app: App
@@ -63,6 +64,8 @@ describe('analytics', () => {
     expect(rows[1]?.querySelector('td:last-child')?.textContent?.trim()).toBe('下单率 —')
     expect(root.textContent).toContain('12.5 秒')
     expect(root.textContent).toContain('中国')
+    expect(root.textContent).toContain('深圳')
+    expect(root.querySelector('[data-province="GD"]')?.getAttribute('aria-label')).toContain('广东 · 42')
     expect(root.textContent).toContain('直接访问')
     expect(root.textContent).toContain('未接入官方数据')
     expect(button('导入 CSV')).toBeUndefined()

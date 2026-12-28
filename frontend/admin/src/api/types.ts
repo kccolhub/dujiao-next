@@ -571,6 +571,7 @@ export interface AdminUserLoginLog {
   user_id: number
   email: string
   client_ip: string
+  location?: { country?: string; region?: string; city?: string; region_code?: string }
   user_agent: string
   login_source?: string
   status: string
@@ -1271,6 +1272,8 @@ export interface AnalyticsOverview {
   sources: AnalyticsBreakdown[]
   devices: AnalyticsBreakdown[]
   countries: AnalyticsBreakdown[]
+  regions?: AnalyticsBreakdown[]
+  cities?: AnalyticsBreakdown[]
   adsense: {
     connected: boolean
     currency: string

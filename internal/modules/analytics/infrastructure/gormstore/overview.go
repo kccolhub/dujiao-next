@@ -9,6 +9,7 @@ import (
 	"github.com/dujiao-next/internal/modules/analytics/contract"
 	"github.com/dujiao-next/internal/modules/analytics/domain"
 	"github.com/dujiao-next/internal/persistence/gormutil"
+
 	"gorm.io/gorm"
 )
 
@@ -17,7 +18,7 @@ func (s *Store) Overview(ctx context.Context, start, end time.Time, locale strin
 	from, until := start.Format(time.DateOnly), end.In(start.Location()).Format(time.DateOnly)
 	result := contract.Overview{
 		Trend: []contract.Day{}, Products: []contract.Product{}, Articles: []contract.Article{},
-		Sources: []contract.Dimension{}, Devices: []contract.Dimension{}, Countries: []contract.Dimension{},
+		Sources: []contract.Dimension{}, Devices: []contract.Dimension{}, Countries: []contract.Dimension{}, Regions: []contract.Dimension{}, Cities: []contract.Dimension{},
 	}
 	if err := db.Model(&domain.Counter{}).Select(`
 		date,
@@ -40,7 +41,7 @@ func (s *Store) Overview(ctx context.Context, start, end time.Time, locale strin
 		Total  int64
 	}
 	if err := db.Model(&domain.Counter{}).Select("metric, label, SUM(total) AS total").
-		Where("date >= ? AND date < ? AND metric IN ('source', 'device', 'country')", from, until).
+		Where("date >= ? AND date < ? AND metric IN ('source', 'device', 'country','region','city')", from, until).
 		Group("metric, label").Order("total DESC, label").Scan(&dimensions).Error; err != nil {
 		return contract.Overview{}, err
 	}
@@ -51,6 +52,10 @@ func (s *Store) Overview(ctx context.Context, start, end time.Time, locale strin
 			result.Sources = append(result.Sources, d)
 		case "device":
 			result.Devices = append(result.Devices, d)
+		case "region":
+			result.Regions = append(result.Regions, d)
+		case "city":
+			result.Cities = append(result.Cities, d)
 		case "country":
 			result.Countries = append(result.Countries, d)
 		}

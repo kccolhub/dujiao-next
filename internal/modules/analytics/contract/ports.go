@@ -15,11 +15,14 @@ type Repository interface {
 }
 
 type Batch struct {
-	VisitorID string  `json:"visitor_id"`
-	Source    string  `json:"source"`
-	Device    string  `json:"device"`
-	Country   string  `json:"country"`
-	Events    []Event `json:"events"`
+	VisitorID  string  `json:"visitor_id"`
+	Source     string  `json:"source"`
+	Device     string  `json:"device"`
+	Country    string  `json:"-"`
+	Region     string  `json:"-"`
+	RegionCode string  `json:"-"`
+	City       string  `json:"-"`
+	Events     []Event `json:"events"`
 }
 
 type Event struct {
@@ -37,6 +40,8 @@ type Overview struct {
 	Sources   []Dimension `json:"sources"`
 	Devices   []Dimension `json:"devices"`
 	Countries []Dimension `json:"countries"`
+	Regions   []Dimension `json:"regions"`
+	Cities    []Dimension `json:"cities"`
 	Adsense   AdsReport   `json:"adsense"`
 }
 

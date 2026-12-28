@@ -4,6 +4,8 @@ import { useI18n } from 'vue-i18n'
 import { Activity, Eye, RefreshCw, Users } from 'lucide-vue-next'
 import { adminAPI } from '@/api/admin'
 import type { AnalyticsOverview } from '@/api/types'
+import ChinaHeatmap from '@/components/admin/ChinaHeatmap.vue'
+import { locationLabel } from '@/utils/visitorGeo'
 import AnalyticsTrend from '@/components/admin/AnalyticsTrend.vue'
 import AdSenseReport from '@/components/admin/AdSenseReport.vue'
 import { Button } from '@/components/ui/button'
@@ -57,13 +59,15 @@ const cards = computed(() => [
 ])
 const breakdowns = computed(() => {
   const regions = new Intl.DisplayNames(locale.value, { type: 'region' })
-  return (['sources', 'devices', 'countries'] as const).map(key => {
+  return (['sources', 'devices', 'countries', 'regions', 'cities'] as const).map(key => {
     const items = overview.value?.[key] ?? []
     const total = items.reduce((sum, item) => sum + item.count, 0)
     const rows = items.map(item => {
       const label = key === 'countries'
         ? (/^[A-Za-z]{2}$/.test(item.key) ? regions.of(item.key.toUpperCase()) : t('admin.analytics.unknown'))
-        : t('admin.analytics.' + item.key)
+        : key === 'cities' || key === 'regions'
+          ? locationLabel(item.key, locale.value)
+          : t('admin.analytics.' + item.key)
       return { label, ...item, percent: rate(item.count, total), width: total ? item.count / total * 100 : 0 }
     })
     return { key, rows }
@@ -108,7 +112,8 @@ const breakdowns = computed(() => {
       </div>
       <AnalyticsTrend :points="overview.trend" />
 
-      <div class="grid gap-4 lg:grid-cols-3">
+      <div class="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
+        <ChinaHeatmap :regions="overview.regions ?? []" class="lg:col-span-2 xl:col-span-1" />
         <Card v-for="group in breakdowns" :key="group.key" class="min-w-0">
           <CardHeader class="flex-row items-center justify-between gap-2 p-4 sm:p-6">
             <CardTitle>{{ t('admin.analytics.' + group.key) }}</CardTitle>
