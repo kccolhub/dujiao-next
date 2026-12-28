@@ -41,7 +41,7 @@ func (s *Service) GetOverview(ctx context.Context, input reportingdomain.Query) 
 
 	setting := s.loadSetting()
 
-	cacheKey := fmt.Sprintf("dashboard:overview:%s:%d:%d:%s:%d:%d:%d:%d:%t",
+	cacheKey := fmt.Sprintf("dashboard:overview:v3:%s:%d:%d:%s:%d:%d:%d:%d:%t",
 		window.Range,
 		window.StartAt.Unix(),
 		window.EndAt.Unix(),
@@ -61,6 +61,14 @@ func (s *Service) GetOverview(ctx context.Context, input reportingdomain.Query) 
 	}
 
 	overview, err := s.repo.GetOverview(window.StartAt, window.EndAt)
+	if err != nil {
+		return nil, err
+	}
+	apps, err := s.repo.ListSupplyApplications()
+	if err != nil {
+		return nil, err
+	}
+	allocations, err := s.repo.GetExternalFulfillment(window.StartAt, window.EndAt)
 	if err != nil {
 		return nil, err
 	}
@@ -100,11 +108,12 @@ func (s *Service) GetOverview(ctx context.Context, input reportingdomain.Query) 
 	}
 
 	response := &OverviewResponse{
-		Range:    window.Range,
-		From:     window.StartAt.Format(time.RFC3339),
-		To:       window.EndAt.Add(-time.Second).Format(time.RFC3339),
-		Timezone: window.Timezone,
-		Currency: strings.ToUpper(strings.TrimSpace(overview.Currency)),
+		ExternalFulfillment: summarizeExternalFulfillment(window, apps, allocations),
+		Range:               window.Range,
+		From:                window.StartAt.Format(time.RFC3339),
+		To:                  window.EndAt.Add(-time.Second).Format(time.RFC3339),
+		Timezone:            window.Timezone,
+		Currency:            strings.ToUpper(strings.TrimSpace(overview.Currency)),
 		KPI: KPI{
 			OrdersTotal:          overview.OrdersTotal,
 			PaidOrders:           overview.PaidOrders,

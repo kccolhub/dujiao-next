@@ -5,11 +5,14 @@ import (
 
 	settingsstorefront "github.com/dujiao-next/internal/modules/settings/schema/storefront"
 	"github.com/dujiao-next/internal/shared/jsonmap"
+	"github.com/dujiao-next/internal/shared/money"
 )
 
 // Repository is the persistence port consumed by the dashboard use cases.
 type Repository interface {
 	GetOverview(startAt, endAt time.Time) (OverviewRow, error)
+	ListSupplyApplications() ([]SupplyApplication, error)
+	GetExternalFulfillment(startAt, endAt time.Time) ([]ExternalFulfillmentRow, error)
 	GetPaymentOrderAlertCounts(startAt, endAt time.Time) (PaymentOrderAlertCountsRow, error)
 	GetOrderTrends(startAt, endAt time.Time) ([]OrderTrendRow, error)
 	GetPaymentTrends(startAt, endAt time.Time) ([]PaymentTrendRow, error)
@@ -40,6 +43,25 @@ type OverviewRow struct {
 	NewUsers             int64
 	ActiveProducts       int64
 	Currency             string
+}
+
+// SupplyApplication exposes just the identifier and label for the dashboard.
+type SupplyApplication struct {
+	ID   uint
+	Name string
+}
+
+// ExternalFulfillmentRow aggregates successful allocations without exposing codes or request keys.
+type ExternalFulfillmentRow struct {
+	Day          string
+	CredentialID uint
+	Application  string
+	SKU          string `gorm:"column:sku"`
+	SKUCode      string `gorm:"column:sku_code"`
+	ProductName  string
+	CostPrice    *money.Amount
+	PaidAmount   *money.Amount
+	Count        int64
 }
 
 type PaymentOrderAlertCountsRow struct {

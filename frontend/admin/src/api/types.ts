@@ -746,6 +746,23 @@ export interface AdminDashboardRanking {
   total_revenue: number
 }
 
+export interface SupplyAmounts {
+  paid_amount: string | null
+  cost: string | null
+  profit: string | null
+  missing_count: number
+}
+
+export interface SupplySeries extends SupplyAmounts {
+  total: number
+  daily: (SupplyAmounts & { date: string; count: number })[]
+}
+
+export interface ExternalFulfillmentStats extends SupplySeries {
+  applications: (SupplySeries & { credential_id: number; application: string })[]
+  items: (SupplyAmounts & { credential_id: number; application: string; sku: string; sku_code: string; product_name: string; count: number })[]
+}
+
 export interface AdminDashboardInventoryAlert {
   product_id: number
   sku_id?: number

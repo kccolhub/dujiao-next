@@ -1,16 +1,63 @@
 package application
 
-import "github.com/dujiao-next/internal/shared/jsonmap"
+import (
+	"github.com/dujiao-next/internal/shared/jsonmap"
+	"github.com/dujiao-next/internal/shared/money"
+)
 
 type OverviewResponse struct {
-	Range    string      `json:"range"`
-	From     string      `json:"from"`
-	To       string      `json:"to"`
-	Timezone string      `json:"timezone"`
-	Currency string      `json:"currency,omitempty"`
-	KPI      KPI         `json:"kpi"`
-	Funnel   Funnel      `json:"funnel"`
-	Alerts   []AlertItem `json:"alerts"`
+	Range               string              `json:"range"`
+	From                string              `json:"from"`
+	To                  string              `json:"to"`
+	Timezone            string              `json:"timezone"`
+	Currency            string              `json:"currency,omitempty"`
+	KPI                 KPI                 `json:"kpi"`
+	Funnel              Funnel              `json:"funnel"`
+	Alerts              []AlertItem         `json:"alerts"`
+	ExternalFulfillment ExternalFulfillment `json:"external_fulfillment"`
+}
+
+// ExternalFulfillmentAmounts includes only fully priced records. When every
+// allocation lacks a snapshot, totals remain null rather than implying zero margin.
+type ExternalFulfillmentAmounts struct {
+	PaidAmount   *money.Amount `json:"paid_amount"`
+	Cost         *money.Amount `json:"cost"`
+	Profit       *money.Amount `json:"profit"`
+	MissingCount int64         `json:"missing_count"`
+}
+
+type SupplySeries struct {
+	ExternalFulfillmentAmounts
+	Total int64                    `json:"total"`
+	Daily []ExternalFulfillmentDay `json:"daily"`
+}
+
+type SupplyApplication struct {
+	SupplySeries
+	CredentialID uint   `json:"credential_id"`
+	Application  string `json:"application"`
+}
+
+type ExternalFulfillment struct {
+	SupplySeries
+	Applications []SupplyApplication       `json:"applications"`
+	Items        []ExternalFulfillmentItem `json:"items"`
+}
+
+type ExternalFulfillmentDay struct {
+	ExternalFulfillmentAmounts
+	Date  string `json:"date"`
+	Count int64  `json:"count"`
+}
+
+type ExternalFulfillmentItem struct {
+	ExternalFulfillmentAmounts
+	CredentialID uint   `json:"credential_id"`
+	Application  string `json:"application"`
+	SKU          string `json:"sku"`
+	SKUCode      string `json:"sku_code"`
+	ProductName  string `json:"product_name"`
+	Count        int64  `json:"count"`
 }
 
 type KPI struct {

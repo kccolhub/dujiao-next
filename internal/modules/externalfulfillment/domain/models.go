@@ -4,6 +4,8 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	"github.com/dujiao-next/internal/shared/money"
 )
 
 var (
@@ -63,6 +65,14 @@ type Request struct {
 	SKU string `json:"sku"`
 }
 
+// ConsumedCard holds the SKU values read in the inventory transaction.
+type ConsumedCard struct {
+	CardSecretID uint
+	Code         string       `json:"-"`
+	CostPrice    money.Amount `json:"-"`
+	PaidAmount   money.Amount `json:"-"`
+}
+
 // Allocation 永久记录外部订单的分配结果，库存卡密与幂等键均唯一。
 type Allocation struct {
 	ID             uint    `gorm:"primaryKey"`
@@ -71,7 +81,10 @@ type Allocation struct {
 	Request        Request `gorm:"embedded;embeddedPrefix:request_"`
 	CardSecretID   *uint   `gorm:"uniqueIndex"`
 	Code           string  `gorm:"type:text;not null"`
-	CreatedAt      time.Time
+	// Existing allocations have NULL snapshots until an explicit backfill. Zero is a valid price.
+	CostPrice  *money.Amount `gorm:"type:decimal(20,2)" json:"-"`
+	PaidAmount *money.Amount `gorm:"type:decimal(20,2)" json:"-"`
+	CreatedAt  time.Time
 }
 
 func (Allocation) TableName() string { return "external_fulfillment_allocations" }

@@ -144,3 +144,37 @@ func (r *Store) GetTotalUserBalance() (float64, error) {
 	}
 	return total, nil
 }
+
+func (r *Store) ListSupplyApplications() ([]dashboard.SupplyApplication, error) {
+	var apps []dashboard.SupplyApplication
+	err := r.db.Table("external_fulfillment_credentials").Select("id, name").Scan(&apps).Error
+	return apps, err
+}
+
+// GetExternalFulfillment counts each committed allocation once, even if the
+// supplier retried its request. Keep history independent of live stock and SKU state.
+func (r *Store) GetExternalFulfillment(startAt, endAt time.Time) ([]dashboard.ExternalFulfillmentRow, error) {
+	day := dateGroupExpr(r.db, "created_at", startAt.Location(), startAt)
+	period, args := timeRangeQuery(r.db, "created_at", startAt, endAt)
+	// Keep identical price pairs together. Multiplying each by the count with
+	// decimal arithmetic avoids SQLite's floating-point SUM for decimal columns.
+	counts := r.db.Table("external_fulfillment_allocations").
+		Select(day+" AS day, credential_id, request_sku, cost_price, paid_amount, COUNT(*) AS quantity").
+		Where("card_secret_id IS NOT NULL AND code <> ''").
+		Where(period, args...).
+		Group("day, credential_id, request_sku, cost_price, paid_amount")
+
+	// Join after aggregation. Old allocations remain visible when a credential,
+	// product or SKU no longer exists, even for legacy non-numeric SKU values.
+	rows := make([]dashboard.ExternalFulfillmentRow, 0)
+	title := localizedJSONCoalesceExpr(r.db, "p.title_json")
+	err := r.db.Table("(?) AS a", counts).
+		Select(`a.day, a.credential_id, COALESCE(c.name, '') AS application,
+			a.request_sku AS sku, COALESCE(s.sku_code, '') AS sku_code,
+			` + title + ` AS product_name, a.cost_price, a.paid_amount, a.quantity AS count`).
+		Joins("LEFT JOIN external_fulfillment_credentials c ON c.id = a.credential_id").
+		Joins("LEFT JOIN product_skus s ON CAST(s.id AS TEXT) = a.request_sku").
+		Joins("LEFT JOIN products p ON p.id = s.product_id").
+		Scan(&rows).Error
+	return rows, err
+}

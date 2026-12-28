@@ -2,16 +2,22 @@ package application
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
 	dashboardcontract "github.com/dujiao-next/internal/modules/dashboard/contract"
 	reportingdomain "github.com/dujiao-next/internal/modules/reporting/domain"
 	settingsstorefront "github.com/dujiao-next/internal/modules/settings/schema/storefront"
+	"github.com/dujiao-next/internal/shared/money"
+
+	"github.com/shopspring/decimal"
+	"github.com/stretchr/testify/require"
 )
 
 type dashboardServiceRepoStub struct {
 	overview       dashboardcontract.OverviewRow
+	allocations    []dashboardcontract.ExternalFulfillmentRow
 	profitOverview dashboardcontract.ProfitOverviewRow
 	profitTrends   []dashboardcontract.ProfitTrendRow
 	stock          dashboardcontract.StockStatsRow
@@ -19,6 +25,14 @@ type dashboardServiceRepoStub struct {
 
 func (s dashboardServiceRepoStub) GetOverview(startAt, endAt time.Time) (dashboardcontract.OverviewRow, error) {
 	return s.overview, nil
+}
+
+func (s dashboardServiceRepoStub) ListSupplyApplications() ([]dashboardcontract.SupplyApplication, error) {
+	return []dashboardcontract.SupplyApplication{{ID: 1, Name: "A"}, {ID: 3, Name: "A"}}, nil
+}
+
+func (s dashboardServiceRepoStub) GetExternalFulfillment(startAt, endAt time.Time) ([]dashboardcontract.ExternalFulfillmentRow, error) {
+	return s.allocations, nil
 }
 
 func (s dashboardServiceRepoStub) GetPaymentOrderAlertCounts(startAt, endAt time.Time) (dashboardcontract.PaymentOrderAlertCountsRow, error) {
@@ -222,3 +236,65 @@ func TestDashboardProfitCombinesRefundCostReversalAndPaymentFees(t *testing.T) {
 
 var _ dashboardcontract.Repository = dashboardServiceRepoStub{}
 var _ dashboardcontract.SettingReader = dashboardSettingReaderStub{}
+
+func TestExternalFulfillmentIsSeparateFromOrdersAndPayments(t *testing.T) {
+	start := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	end := start.Add(48 * time.Hour)
+	query := reportingdomain.Query{Range: "custom", Timezone: "UTC", From: &start, To: &end, ForceRefresh: true}
+	amount := func(value string) *money.Amount {
+		m := money.FromDecimal(decimal.RequireFromString(value))
+		return &m
+	}
+	repo := dashboardServiceRepoStub{
+		overview: dashboardcontract.OverviewRow{OrdersTotal: 2, PaidOrders: 1, GMVPaid: 6},
+		allocations: []dashboardcontract.ExternalFulfillmentRow{
+			{Day: "2026-01-01", CredentialID: 2, Application: "B", SKU: "4", Count: 1, PaidAmount: amount("777.77")},
+			{Day: "2026-01-01", CredentialID: 1, Application: "A", SKU: "4", Count: 2, PaidAmount: amount("0.30"), CostPrice: amount("0.10")},
+			{Day: "2026-01-03", CredentialID: 1, Application: "A", SKU: "4", Count: 1, PaidAmount: amount("0.10"), CostPrice: amount("0.25")},
+			{Day: "2026-01-03", CredentialID: 1, Application: "A", SKU: "5", Count: 1, PaidAmount: amount("0"), CostPrice: amount("0")},
+		},
+	}
+	response, err := NewService(repo, nil).GetOverview(t.Context(), query)
+	require.NoError(t, err)
+	require.Equal(t, int64(2), response.KPI.OrdersTotal)
+	require.Equal(t, int64(1), response.KPI.PaidOrders)
+	require.Equal(t, "6.00", response.KPI.GMVPaid)
+	body, err := json.Marshal(response.ExternalFulfillment)
+	require.NoError(t, err)
+	require.JSONEq(t, `{
+  "applications":[
+   {"credential_id":1,"application":"A","total":4,"paid_amount":"0.70","cost":"0.45","profit":"0.25","missing_count":0,
+    "daily":[
+     {"date":"2026-01-01","count":2,"paid_amount":"0.60","cost":"0.20","profit":"0.40","missing_count":0},
+     {"date":"2026-01-03","count":2,"paid_amount":"0.10","cost":"0.25","profit":"-0.15","missing_count":0}
+    ]},
+   {"credential_id":2,"application":"B","total":1,"paid_amount":null,"cost":null,"profit":null,"missing_count":1,
+    "daily":[{"date":"2026-01-01","count":1,"paid_amount":null,"cost":null,"profit":null,"missing_count":1}]},
+   {"credential_id":3,"application":"A","total":0,"paid_amount":"0.00","cost":"0.00","profit":"0.00","missing_count":0,"daily":[]}
+  ],
+  "total":5, "paid_amount":"0.70", "cost":"0.45", "profit":"0.25", "missing_count":1,
+  "daily":[
+   {"date":"2026-01-01","count":3,"paid_amount":"0.60","cost":"0.20","profit":"0.40","missing_count":1},
+   {"date":"2026-01-02","count":0,"paid_amount":"0.00","cost":"0.00","profit":"0.00","missing_count":0},
+   {"date":"2026-01-03","count":2,"paid_amount":"0.10","cost":"0.25","profit":"-0.15","missing_count":0}
+  ],
+  "items":[
+   {"credential_id":1,"application":"A","sku":"4","sku_code":"","product_name":"","count":3,"paid_amount":"0.70","cost":"0.45","profit":"0.25","missing_count":0},
+   {"credential_id":1,"application":"A","sku":"5","sku_code":"","product_name":"","count":1,"paid_amount":"0.00","cost":"0.00","profit":"0.00","missing_count":0},
+   {"credential_id":2,"application":"B","sku":"4","sku_code":"","product_name":"","count":1,"paid_amount":null,"cost":null,"profit":null,"missing_count":1}
+  ]
+ }`, string(body))
+	repo.allocations = []dashboardcontract.ExternalFulfillmentRow{{Day: "2026-01-01", Count: 12}}
+	historical, err := NewService(repo, nil).GetOverview(t.Context(), query)
+	require.NoError(t, err)
+	require.EqualValues(t, 12, historical.ExternalFulfillment.MissingCount)
+	require.Nil(t, historical.ExternalFulfillment.Profit)
+	require.Nil(t, historical.ExternalFulfillment.Daily[0].PaidAmount)
+	require.Nil(t, historical.ExternalFulfillment.Items[0].Cost)
+	repo.allocations = nil
+	empty, err := NewService(repo, nil).GetOverview(t.Context(), query)
+	require.NoError(t, err)
+	require.Equal(t, []ExternalFulfillmentItem{}, empty.ExternalFulfillment.Items)
+	require.Len(t, empty.ExternalFulfillment.Daily, 3)
+	require.Zero(t, empty.ExternalFulfillment.Total)
+}

@@ -12,7 +12,7 @@ import (
 )
 
 // Consume 在分配事务中从指定 SKU 的共享库存消费一张卡密。
-type Consume func(*gorm.DB, string, time.Time) (uint, string, error)
+type Consume func(*gorm.DB, string, time.Time) (domain.ConsumedCard, error)
 type Count func(*gorm.DB, string) (int64, error)
 type Describe func(*gorm.DB, string) (*domain.CatalogSKU, error)
 
@@ -128,15 +128,16 @@ func (s *Store) Allocate(ctx context.Context, tokenHash, key string, request dom
 			code = existing.Code
 			return nil
 		}
-		secretID, content, err := s.consume(tx, request.SKU, now)
+		card, err := s.consume(tx, request.SKU, now)
 		if err != nil {
 			return err
 		}
-		record.CardSecretID, record.Code = &secretID, content
+		record.CardSecretID, record.Code = &card.CardSecretID, card.Code
+		record.CostPrice, record.PaidAmount = &card.CostPrice, &card.PaidAmount
 		if err = tx.Save(&record).Error; err != nil {
 			return err
 		}
-		code = content
+		code = card.Code
 		return nil
 	})
 	if err != nil {

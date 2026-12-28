@@ -13,15 +13,21 @@ import (
 	productstore "github.com/dujiao-next/internal/modules/catalog/product/store/gormstore"
 	"github.com/dujiao-next/internal/modules/externalfulfillment/domain"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
-// consumeExternalCard 使用同一笔事务和既有卡密库存，外部订单号由分配记录保存。
-func externalSKU(tx *gorm.DB, sku string) (*productdomain.ProductSKU, error) {
+// externalSKU checks that the SKU is active and uses local automatic fulfillment.
+func externalSKU(tx *gorm.DB, sku string, lockPrice bool) (*productdomain.ProductSKU, error) {
 	id, err := strconv.ParseUint(sku, 10, 32)
 	if err != nil {
 		return nil, domain.ErrInvalid
 	}
-	item, err := productstore.NewSKUStore(tx).GetByID(uint(id))
+	skuDB := tx
+	if lockPrice {
+		// A concurrent SKU price update must not race the allocation snapshot.
+		skuDB = tx.Clauses(clause.Locking{Strength: "SHARE"})
+	}
+	item, err := productstore.NewSKUStore(skuDB).GetByID(uint(id))
 	if err != nil {
 		return nil, err
 	}
@@ -39,7 +45,7 @@ func externalSKU(tx *gorm.DB, sku string) (*productdomain.ProductSKU, error) {
 }
 
 func countExternalStock(db *gorm.DB, sku string) (int64, error) {
-	item, err := externalSKU(db, sku)
+	item, err := externalSKU(db, sku, false)
 	if errors.Is(err, domain.ErrOutOfStock) {
 		return 0, nil
 	}
@@ -84,28 +90,31 @@ func describeExternalSKU(db *gorm.DB, sku string) (*domain.CatalogSKU, error) {
 		Price: item.PriceAmount.String(), Available: available, Active: active}, nil
 }
 
-// consumeExternalCard 使用同一笔事务和既有卡密库存，外部订单号由分配记录保存。
-func consumeExternalCard(tx *gorm.DB, sku string, now time.Time) (uint, string, error) {
-	item, err := externalSKU(tx, sku)
+// consumeExternalCard snapshots the SKU list price and unit cost in the same transaction as card consumption.
+func consumeExternalCard(tx *gorm.DB, sku string, now time.Time) (domain.ConsumedCard, error) {
+	item, err := externalSKU(tx, sku, true)
 	if err != nil {
-		return 0, "", err
+		return domain.ConsumedCard{}, err
 	}
 	store := cardsecretstore.New(tx)
 	cards, err := store.ListAvailableByProductForUpdate(item.ProductID, item.ID, 1)
 	if err != nil {
-		return 0, "", err
+		return domain.ConsumedCard{}, err
 	}
 	if len(cards) == 0 {
-		return 0, "", domain.ErrOutOfStock
+		return domain.ConsumedCard{}, domain.ErrOutOfStock
 	}
 	card := cards[0]
 	if strings.TrimSpace(card.Secret) == "" || len([]rune(card.Secret)) > 512 {
-		return 0, "", domain.ErrOutOfStock
+		return domain.ConsumedCard{}, domain.ErrOutOfStock
 	}
 	card.Status, card.UsedAt, card.UpdatedAt = cardsecretdomain.StatusUsed, &now, now
 	card.OrderID, card.ReservedAt = nil, nil
 	if err = store.Update(&card); err != nil {
-		return 0, "", err
+		return domain.ConsumedCard{}, err
 	}
-	return card.ID, card.Secret, nil
+	return domain.ConsumedCard{
+		CardSecretID: card.ID, Code: card.Secret,
+		CostPrice: item.CostPriceAmount, PaidAmount: item.PriceAmount,
+	}, nil
 }

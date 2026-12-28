@@ -8,7 +8,8 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { formatMoney, getLocalizedText } from '@/utils/format'
 import { formatSkuDisplayLabel } from '@/utils/sku'
-import type { AdminDashboardInventoryAlert } from '@/api/types'
+import SupplyOverview from '@/components/admin/SupplyOverview.vue'
+import type { AdminDashboardInventoryAlert, ExternalFulfillmentStats } from '@/api/types'
 
 interface DashboardAlertItem {
   type: string
@@ -27,6 +28,7 @@ interface DashboardFunnel {
 }
 
 interface DashboardOverview {
+  external_fulfillment?: ExternalFulfillmentStats
   range: string
   from: string
   to: string
@@ -547,6 +549,8 @@ onMounted(() => {
         </CardContent>
       </Card>
     </div>
+
+    <SupplyOverview v-if="overview?.external_fulfillment" :data="overview.external_fulfillment" :currency="overview.currency" :busy="loadingOverview" />
 
     <div class="grid gap-4 xl:grid-cols-2 [&>*]:min-w-0">
       <Card class="min-w-0">

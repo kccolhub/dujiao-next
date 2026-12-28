@@ -16,7 +16,9 @@ import (
 	"github.com/dujiao-next/internal/modules/externalfulfillment/domain"
 	externalstore "github.com/dujiao-next/internal/modules/externalfulfillment/infrastructure/gormstore"
 	"github.com/dujiao-next/internal/shared/jsonmap"
+	"github.com/dujiao-next/internal/shared/money"
 	"github.com/glebarez/sqlite"
+	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 )
@@ -36,7 +38,9 @@ func TestExternalFulfillmentSharesInventoryAndIsIdempotent(t *testing.T) {
 
 	product := productdomain.Product{Slug: "test-apple", TitleJSON: jsonmap.JSON{"zh-CN": "TEST"}, IsActive: true, FulfillmentType: constants.FulfillmentTypeAuto}
 	require.NoError(t, db.Create(&product).Error)
-	sku := productdomain.ProductSKU{ProductID: product.ID, SKUCode: "APPLE-TEST", IsActive: true}
+	sku := productdomain.ProductSKU{ProductID: product.ID, SKUCode: "APPLE-TEST", IsActive: true,
+		CostPriceAmount: money.FromDecimal(decimal.RequireFromString("3.71")),
+		PriceAmount:     money.FromDecimal(decimal.RequireFromString("4.29"))}
 	require.NoError(t, db.Create(&sku).Error)
 	skuValue := strconv.FormatUint(uint64(sku.ID), 10)
 	for _, code := range []string{"TEST-ONE", "TEST-TWO", "TEST-THREE"} {
@@ -72,7 +76,18 @@ func TestExternalFulfillmentSharesInventoryAndIsIdempotent(t *testing.T) {
 	request := domain.Request{SKU: skuValue}
 	key := "external-order-333-unit-1"
 
-	// 并发提交同一个订单单元，只消费一张卡。
+	// A failed snapshot write must roll back both the card and the idempotency key.
+	require.NoError(t, db.Exec(`CREATE TRIGGER fail_price_write BEFORE UPDATE OF cost_price, paid_amount
+	ON external_fulfillment_allocations BEGIN SELECT RAISE(ABORT, 'snapshot failure'); END`).Error)
+	failedCode, err := service.Allocate(ctx, issued.Token, key, request)
+	require.ErrorContains(t, err, "snapshot failure")
+	require.Empty(t, failedCode)
+	stock, err = service.Stock(ctx, issued.Token, skuValue)
+	require.NoError(t, err)
+	require.EqualValues(t, 3, stock)
+	require.NoError(t, db.Exec("DROP TRIGGER fail_price_write").Error)
+
+	// 多次并发重试同一个订单单元，只消费一张卡。
 	var wg sync.WaitGroup
 	codes := make([]string, 4)
 	errs := make([]error, 4)
@@ -88,6 +103,8 @@ func TestExternalFulfillmentSharesInventoryAndIsIdempotent(t *testing.T) {
 		require.NoError(t, errs[i])
 		require.Equal(t, "TEST-ONE", codes[i])
 	}
+	// Price edits and token rotation cannot rewrite a committed allocation.
+	require.NoError(t, db.Model(&sku).Updates(map[string]any{"cost_price_amount": "0.00", "price_amount": "9.53"}).Error)
 	rotated, err := service.Rotate(ctx, issued.Credential.ID)
 	require.NoError(t, err)
 	_, err = service.Allocate(ctx, issued.Token, key, request)
@@ -114,6 +131,20 @@ func TestExternalFulfillmentSharesInventoryAndIsIdempotent(t *testing.T) {
 			require.True(t, errors.Is(err, domain.ErrOutOfStock), "%v", err)
 		} else {
 			require.NoError(t, err)
+		}
+	}
+	var snapshots []domain.Allocation
+	require.NoError(t, db.Order("id").Find(&snapshots).Error)
+	require.Len(t, snapshots, 3)
+	for idx, row := range snapshots {
+		require.NotNil(t, row.CostPrice)
+		require.NotNil(t, row.PaidAmount)
+		if idx == 0 {
+			require.Equal(t, "3.71", row.CostPrice.String())
+			require.Equal(t, "4.29", row.PaidAmount.String())
+		} else {
+			require.Equal(t, "0.00", row.CostPrice.String())
+			require.Equal(t, "9.53", row.PaidAmount.String())
 		}
 	}
 	var used, reserved, allocations int64
