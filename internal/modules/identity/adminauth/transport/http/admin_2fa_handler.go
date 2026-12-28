@@ -5,11 +5,11 @@ import (
 	"errors"
 	"time"
 
-	ginutil "github.com/dujiao-next/internal/platform/http/ginutil"
-
 	"github.com/dujiao-next/internal/constants"
 	admindomain "github.com/dujiao-next/internal/modules/identity/admin/domain"
+	ginutil "github.com/dujiao-next/internal/platform/http/ginutil"
 	"github.com/dujiao-next/internal/platform/http/response"
+	"github.com/dujiao-next/internal/shared/visitorgeo"
 
 	"github.com/gin-gonic/gin"
 )
@@ -75,7 +75,7 @@ type ChallengeStore interface {
 
 // AdminLoginRecorder 记录管理员登录审计日志。
 type AdminLoginRecorder interface {
-	Record(adminID uint, username, eventType, status, failReason, clientIP, userAgent, requestID string, operatorID *uint)
+	Record(adminID uint, username, eventType, status, failReason, clientIP, userAgent, requestID string, location visitorgeo.Location, operatorID *uint)
 }
 
 // TOTPService 是管理员 2FA 绑定管理端口。
@@ -125,7 +125,7 @@ func (h *Admin2FAHandler) writeLoginLog(c *gin.Context, adminID uint, username, 
 			requestID = value
 		}
 	}
-	h.recorder.Record(adminID, username, eventType, status, failReason, c.ClientIP(), c.Request.UserAgent(), requestID, operatorID)
+	h.recorder.Record(adminID, username, eventType, status, failReason, c.ClientIP(), c.Request.UserAgent(), requestID, visitorgeo.Read(c), operatorID)
 }
 
 func adminUsername(c *gin.Context) string {

@@ -1,3 +1,4 @@
+import { emptyPhoneProof } from '../api/auth'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserAuthStore } from '../stores/userAuth'
@@ -36,6 +37,9 @@ export function useLogin() {
   const appStore = useAppStore()
   const telegramMiniAppStore = useTelegramMiniAppStore()
   const { t } = useI18n()
+  const proof = ref(emptyPhoneProof())
+  const phoneMode = ref(false)
+  watch(phoneMode, () => { error.value = '' })
 
   const brandSiteName = computed(() => {
     const siteName = String(appStore.config?.brand?.site_name || '').trim()
@@ -156,16 +160,16 @@ export function useLogin() {
 
   const performLogin = async () => {
     error.value = ''
-    if (!formValidation.validateAll({ email: email.value, password: password.value })) return
+    if (!phoneMode.value && !formValidation.validateAll({ email: email.value, password: password.value })) return
 
-    if (loginCaptchaEnabled.value && captchaProvider.value === 'image') {
+    if (!phoneMode.value && loginCaptchaEnabled.value && captchaProvider.value === 'image') {
       if (!captchaPayload.value.captcha_id || !captchaPayload.value.captcha_code) {
         error.value = t('auth.common.captchaRequired')
         return
       }
     }
 
-    if (loginCaptchaEnabled.value && captchaProvider.value === 'turnstile') {
+    if (!phoneMode.value && loginCaptchaEnabled.value && captchaProvider.value === 'turnstile') {
       if (!turnstileToken.value) {
         error.value = t('auth.common.captchaRequired')
         return
@@ -173,7 +177,7 @@ export function useLogin() {
     }
 
     try {
-      const result = await userAuthStore.login({
+      const result = await userAuthStore.login(phoneMode.value ? { ...proof.value, remember_me: rememberMe.value } : {
         email: email.value,
         password: password.value,
         remember_me: rememberMe.value,
@@ -480,6 +484,7 @@ export function useLogin() {
     // brand
     brandSiteName,
     // credentials
+    phoneMode, proof,
     email,
     password,
     showPassword,

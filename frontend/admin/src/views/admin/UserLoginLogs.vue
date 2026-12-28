@@ -4,6 +4,7 @@ import { useDebounceFn } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
 import type { AdminUserLoginLog } from '@/api/types'
+import { geoLabel } from '@/utils/visitorGeo'
 import IdCell from '@/components/IdCell.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -15,7 +16,7 @@ import { useListRefresh, type ListFetchOptions } from '@/composables/useListRefr
 import { formatDate, toRFC3339 } from '@/utils/format'
 import { adminUrl } from '@/utils/adminBase'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const loading = ref(true)
 const { refreshing, refreshList } = useListRefresh()
 const logs = ref<AdminUserLoginLog[]>([])
@@ -236,7 +237,11 @@ onMounted(() => {
               </span>
             </TableCell>
             <TableCell class="min-w-[100px] px-6 py-4 text-xs text-muted-foreground">{{ failReasonLabel(item.fail_reason) }}</TableCell>
-            <TableCell class="min-w-[100px] px-6 py-4 font-mono text-xs text-foreground break-all">{{ item.client_ip || '-' }}</TableCell>
+            <TableCell class="min-w-[100px] px-6 py-4 font-mono text-xs text-foreground break-all">{{ item.client_ip || '-' }}
+              <div v-if="item.location?.country" class="mt-1 whitespace-nowrap font-sans text-xs text-muted-foreground">
+                {{ geoLabel(item.location, locale) }}
+              </div>
+            </TableCell>
             <TableCell class="min-w-[100px] px-6 py-4 text-xs text-muted-foreground break-words">{{ item.login_source || '-' }}</TableCell>
             <TableCell class="min-w-[100px] px-6 py-4 text-xs text-muted-foreground">{{ formatDate(item.created_at) }}</TableCell>
           </TableRow>

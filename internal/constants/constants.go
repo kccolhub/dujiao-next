@@ -326,6 +326,7 @@ const (
 // 登录日志来源常量
 const (
 	LoginLogSourceWeb      = "web"
+	LoginLogSourceSMS      = "sms"
 	LoginLogSourceTelegram = "telegram"
 	LoginLogSourceGoogle   = "google"
 )

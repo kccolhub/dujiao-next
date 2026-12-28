@@ -4,18 +4,20 @@ import (
 	"time"
 
 	"github.com/dujiao-next/internal/modules/auditlog/domain"
+	"github.com/dujiao-next/internal/shared/visitorgeo"
 )
 
 // UserLoginResponse 是个人安全中心可见的登录日志视图。
 // UserID、FailReason 与 RequestID 属于内部审计数据，不通过用户接口暴露。
 type UserLoginResponse struct {
-	ID          uint      `json:"id"`
-	Email       string    `json:"email"`
-	Status      string    `json:"status"`
-	ClientIP    string    `json:"client_ip"`
-	UserAgent   string    `json:"user_agent"`
-	LoginSource string    `json:"login_source"`
-	CreatedAt   time.Time `json:"created_at"`
+	ID          uint                `json:"id"`
+	Email       string              `json:"email"`
+	Status      string              `json:"status"`
+	Location    visitorgeo.Location `json:"location"`
+	ClientIP    string              `json:"client_ip"`
+	UserAgent   string              `json:"user_agent"`
+	LoginSource string              `json:"login_source"`
+	CreatedAt   time.Time           `json:"created_at"`
 }
 
 func newUserLoginResponse(log *domain.UserLoginLog) UserLoginResponse {
@@ -23,6 +25,7 @@ func newUserLoginResponse(log *domain.UserLoginLog) UserLoginResponse {
 		ID:          log.ID,
 		Email:       log.Email,
 		Status:      log.Status,
+		Location:    log.Location,
 		ClientIP:    log.ClientIP,
 		UserAgent:   log.UserAgent,
 		LoginSource: log.LoginSource,

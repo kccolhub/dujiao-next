@@ -35,6 +35,7 @@ export interface UserLoginLogItem {
     status: string
     fail_reason?: string
     client_ip?: string
+    location?: { country?: string; region?: string; city?: string; region_code?: string }
     user_agent?: string
     login_source?: string
     created_at?: string

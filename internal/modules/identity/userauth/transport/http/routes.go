@@ -33,6 +33,8 @@ func RegisterUserRegisterAuthRoutes(auth gin.IRoutes, handler *UserLoginHandler,
 	if auth == nil || handler == nil || rateLimit == nil {
 		panic("user register auth routes: required dependency is nil")
 	}
+	auth.POST("/phone/send", rateLimit, handler.SendSMS)
+	auth.POST("/phone/login", rateLimit, handler.LoginSMS)
 	auth.POST("/register", rateLimit, handler.UserRegister)
 }
 

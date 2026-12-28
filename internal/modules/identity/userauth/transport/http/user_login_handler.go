@@ -5,11 +5,11 @@ import (
 	"errors"
 	"time"
 
-	userdomain "github.com/dujiao-next/internal/modules/identity/user/domain"
-
 	"github.com/dujiao-next/internal/constants"
 	captcha "github.com/dujiao-next/internal/modules/captcha/contract"
 	captchahttp "github.com/dujiao-next/internal/modules/captcha/transport/http"
+	userdomain "github.com/dujiao-next/internal/modules/identity/user/domain"
+	phone "github.com/dujiao-next/internal/modules/identity/userauth/contract"
 	userpresenter "github.com/dujiao-next/internal/modules/identity/userauth/transport/presenter"
 	"github.com/dujiao-next/internal/platform/http/ginutil"
 	"github.com/dujiao-next/internal/platform/http/response"
@@ -31,7 +31,9 @@ type UserLoginSettings interface {
 
 // UserLoginAuth 是注册/登录端点所需的认证端口。
 type UserLoginAuth interface {
-	Register(ctx context.Context, email, password, code, inviteCode string, agreementAccepted, emailVerificationEnabled bool) (*userdomain.User, string, time.Time, error)
+	SendSMS(context.Context, phone.SMSSend, string) (phone.SMSChallenge, error)
+	LoginSMS(context.Context, phone.PhoneProof, bool) (*AuthLoginResult, error)
+	Register(ctx context.Context, email, password, code, inviteCode string, agreementAccepted, emailVerificationEnabled bool, proof phone.PhoneProof) (*userdomain.User, string, time.Time, error)
 	LoginStep1(ctx context.Context, email, password string, rememberMe bool) (*AuthLoginResult, error)
 }
 
@@ -55,6 +57,7 @@ func NewUserLoginHandler(settings UserLoginSettings, auth UserLoginAuth, captcha
 
 // UserRegisterRequest 注册请求。
 type UserRegisterRequest struct {
+	phone.PhoneProof
 	Email             string `json:"email" binding:"required"`
 	Password          string `json:"password" binding:"required"`
 	Code              string `json:"code"`
@@ -100,9 +103,9 @@ func (h *UserLoginHandler) UserRegister(c *gin.Context) {
 		return
 	}
 
-	user, token, expiresAt, err := h.auth.Register(c.Request.Context(), req.Email, req.Password, req.Code, req.InviteCode, req.AgreementAccepted, emailVerificationEnabled)
+	user, token, expiresAt, err := h.auth.Register(c.Request.Context(), req.Email, req.Password, req.Code, req.InviteCode, req.AgreementAccepted, emailVerificationEnabled, req.PhoneProof)
 	if err != nil {
-		if respondInviteCodeError(c, err) {
+		if respondPhoneError(c, err) || respondInviteCodeError(c, err) {
 			return
 		}
 		switch {
@@ -189,8 +192,12 @@ func (h *UserLoginHandler) UserLogin(c *gin.Context) {
 		return
 	}
 
+	h.finishLogin(c, res, constants.LoginLogSourceWeb)
+}
+
+func (h *UserLoginHandler) finishLogin(c *gin.Context, res *AuthLoginResult, source string) {
 	if res.RequiresTOTP {
-		h.recordLogin(c, res.User.Email, res.User.ID, constants.LoginLogStatusSuccess, constants.LoginLogPasswordOK2FAPending, constants.LoginLogSourceWeb)
+		h.recordLogin(c, res.User.Email, res.User.ID, constants.LoginLogStatusSuccess, constants.LoginLogPasswordOK2FAPending, source)
 		response.Success(c, gin.H{
 			"requires_totp":        true,
 			"challenge_token":      res.ChallengeToken,
@@ -199,7 +206,7 @@ func (h *UserLoginHandler) UserLogin(c *gin.Context) {
 		return
 	}
 
-	h.recordLogin(c, res.User.Email, res.User.ID, constants.LoginLogStatusSuccess, "", constants.LoginLogSourceWeb)
+	h.recordLogin(c, res.User.Email, res.User.ID, constants.LoginLogStatusSuccess, "", source)
 	response.Success(c, gin.H{
 		"requires_totp": false,
 		"user":          userpresenter.NewUserAuthBriefResp(res.User),
@@ -216,7 +223,7 @@ var (
 
 // UserInviteService 是第三方登录补填邀请码端点所需的端口。
 type UserInviteService interface {
-	CompleteInviteRegistration(ctx context.Context, ticket, inviteCode string) (*AuthLoginResult, error)
+	CompleteInviteRegistration(ctx context.Context, ticket, inviteCode string, proof phone.PhoneProof) (*AuthLoginResult, error)
 }
 
 // UserInviteHandler 处理第三方登录新用户补填邀请码。
@@ -233,8 +240,9 @@ func NewUserInviteHandler(service UserInviteService, recorder LoginRecorder) *Us
 }
 
 type completeInviteRegistrationRequest struct {
+	phone.PhoneProof
 	Ticket     string `json:"invite_ticket" binding:"required"`
-	InviteCode string `json:"invite_code" binding:"required"`
+	InviteCode string `json:"invite_code"`
 }
 
 // respondInviteRequired 第三方身份已验证但需邀请码才能建号：返回票据，由前端弹窗补填后调用 /auth/invite/complete。
@@ -271,10 +279,10 @@ func (h *UserInviteHandler) CompleteInviteRegistration(c *gin.Context) {
 		ginutil.RespondBindError(c, err)
 		return
 	}
-	res, err := h.service.CompleteInviteRegistration(c.Request.Context(), req.Ticket, req.InviteCode)
+	res, err := h.service.CompleteInviteRegistration(c.Request.Context(), req.Ticket, req.InviteCode, req.PhoneProof)
 	if err != nil {
 		recordLoginEvent(h.recorder, c, "", 0, constants.LoginLogStatusFailed, constants.LoginLogFailReasonBadRequest, constants.LoginLogSourceWeb)
-		if respondInviteCodeError(c, err) {
+		if respondPhoneError(c, err) || respondInviteCodeError(c, err) {
 			return
 		}
 		switch {
@@ -308,4 +316,98 @@ func (h *UserInviteHandler) CompleteInviteRegistration(c *gin.Context) {
 		"token":         res.Token,
 		"expires_at":    res.ExpiresAt.Format("2006-01-02T15:04:05Z07:00"),
 	})
+}
+
+func respondPhoneError(c *gin.Context, err error) bool {
+	switch {
+	case errors.Is(err, phone.ErrPhoneRequired):
+		ginutil.RespondError(c, response.CodeBadRequest, "error.phone_required", nil)
+	case errors.Is(err, phone.ErrSMSInvalid):
+		ginutil.RespondError(c, response.CodeBadRequest, "error.sms_invalid", nil)
+	case errors.Is(err, phone.ErrPhoneUsed):
+		ginutil.RespondError(c, response.CodeBadRequest, "error.phone_used", nil)
+	case errors.Is(err, phone.ErrSMSLimited):
+		ginutil.RespondError(c, response.CodeTooManyRequests, "error.verify_code_too_frequent", nil)
+	case errors.Is(err, phone.ErrSMSUnavailable):
+		ginutil.RespondError(c, 503, "error.sms_unavailable", nil)
+	default:
+		return false
+	}
+	return true
+}
+
+func (h *UserLoginHandler) SendSMS(c *gin.Context) {
+	var req struct {
+		phone.SMSSend
+		Captcha captchahttp.CaptchaPayloadRequest `json:"captcha_payload"`
+	}
+	if c.ShouldBindJSON(&req) != nil {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
+		return
+	}
+	scene := constants.CaptchaSceneRegisterSendCode
+	if req.Purpose == "login" {
+		scene = constants.CaptchaSceneLogin
+	}
+	if h.captcha != nil {
+		if err := h.captcha.Verify(scene, req.Captcha, c.ClientIP()); err != nil {
+			switch {
+			case errors.Is(err, captcha.ErrRequired):
+				ginutil.RespondError(c, response.CodeBadRequest, "error.captcha_required", nil)
+			case errors.Is(err, captcha.ErrInvalid):
+				ginutil.RespondError(c, response.CodeBadRequest, "error.captcha_invalid", nil)
+			default:
+				ginutil.RespondError(c, response.CodeInternal, "error.captcha_verify_failed", nil)
+			}
+			return
+		}
+	}
+	result, err := h.auth.SendSMS(c.Request.Context(), req.SMSSend, c.ClientIP())
+	if err != nil {
+		if respondPhoneError(c, err) || respondInviteCodeError(c, err) {
+			return
+		}
+		switch {
+		case errors.Is(err, ErrInvalidEmail):
+			ginutil.RespondError(c, response.CodeBadRequest, "error.email_invalid", nil)
+		case errors.Is(err, ErrRegistrationDisabled):
+			ginutil.RespondError(c, response.CodeForbidden, "error.registration_disabled", nil)
+		case errors.Is(err, ErrEmailDomainNotAllowed):
+			ginutil.RespondError(c, response.CodeBadRequest, "error.email_domain_not_allowed", nil)
+		case errors.Is(err, ErrInvalidVerifyPurpose):
+			ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
+		default:
+			ginutil.RespondError(c, 503, "error.sms_unavailable", nil)
+		}
+		return
+	}
+	response.Success(c, result)
+}
+
+func (h *UserLoginHandler) LoginSMS(c *gin.Context) {
+	var req struct {
+		phone.PhoneProof
+		Remember bool `json:"remember_me"`
+	}
+	if c.ShouldBindJSON(&req) != nil {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
+		return
+	}
+	res, err := h.auth.LoginSMS(c.Request.Context(), req.PhoneProof, req.Remember)
+	if err != nil {
+		h.recordLogin(c, "", 0, constants.LoginLogStatusFailed, constants.LoginLogFailReasonInvalidCredentials, constants.LoginLogSourceSMS)
+		if respondPhoneError(c, err) {
+			return
+		}
+		switch {
+		case errors.Is(err, ErrUserDisabled):
+			ginutil.RespondError(c, response.CodeUnauthorized, "error.user_disabled", nil)
+		case errors.Is(err, ErrInvalidCredentials):
+			ginutil.RespondError(c, response.CodeUnauthorized, "error.phone_unbound", nil)
+		default:
+			ginutil.RespondError(c, response.CodeInternal, "error.login_failed", nil)
+		}
+		return
+	}
+	h.finishLogin(c, res, constants.LoginLogSourceSMS)
 }

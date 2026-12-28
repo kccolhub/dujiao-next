@@ -4,11 +4,10 @@ import (
 	"strings"
 	"time"
 
-	userdomain "github.com/dujiao-next/internal/modules/identity/user/domain"
-
 	"github.com/dujiao-next/internal/constants"
 	externalidentitydomain "github.com/dujiao-next/internal/modules/identity/externalidentity/domain"
 	telegramauthapp "github.com/dujiao-next/internal/modules/identity/telegramauth/application"
+	userdomain "github.com/dujiao-next/internal/modules/identity/user/domain"
 	"github.com/dujiao-next/internal/telegramidentity"
 )
 
@@ -131,7 +130,7 @@ func (s *Service) provisionTelegramChannelIdentity(verified *telegramauthapp.Ide
 	}
 	created := placeholderUser == nil
 
-	user, err = s.findOrCreateTelegramUser(verified, inviteCode)
+	user, err = s.findOrCreateTelegramUser(verified, inviteCode, "")
 	if err != nil {
 		return nil, nil, false, err
 	}

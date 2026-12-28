@@ -11,6 +11,7 @@ import (
 	googleauthapp "github.com/dujiao-next/internal/modules/identity/googleauth/application"
 	telegramauthapp "github.com/dujiao-next/internal/modules/identity/telegramauth/application"
 	userdomain "github.com/dujiao-next/internal/modules/identity/user/domain"
+	phone "github.com/dujiao-next/internal/modules/identity/userauth/contract"
 	settingsapp "github.com/dujiao-next/internal/modules/settings/application"
 	"github.com/dujiao-next/internal/telegramidentity"
 
@@ -38,14 +39,17 @@ func (s *Service) SetInviteCodeChecker(checker InviteCodeChecker) {
 
 // registrationPolicy 是建号前从设置读出的快照（必须在事务外读取，避免 SQLite 自锁）。
 type registrationPolicy struct {
-	Enabled     bool
-	InviteOnly  bool
-	EmailDomain settingsapp.RegistrationEmailDomainPolicy
-	InviteCode  string
+	RequirePhone bool
+	Phone        string
+	Enabled      bool
+	InviteOnly   bool
+	EmailDomain  settingsapp.RegistrationEmailDomainPolicy
+	InviteCode   string
 }
 
 func (s *Service) loadRegistrationPolicy(inviteCode string) (registrationPolicy, error) {
 	policy := registrationPolicy{Enabled: true, InviteCode: strings.TrimSpace(inviteCode)}
+	policy.RequirePhone = s != nil && s.sms != nil
 	if s == nil || s.settingService == nil {
 		return policy, nil
 	}
@@ -88,6 +92,12 @@ func (s *Service) precheckInviteCode(policy registrationPolicy) error {
 func createRegisteredUser(tx AuthTransaction, user *userdomain.User, policy registrationPolicy) error {
 	if !policy.Enabled {
 		return ErrRegistrationDisabled
+	}
+	if policy.RequirePhone {
+		if !mainlandPhone.MatchString(policy.Phone) {
+			return phone.ErrPhoneRequired
+		}
+		user.Phone = &policy.Phone
 	}
 	if policy.InviteOnly {
 		if policy.InviteCode == "" {
@@ -163,12 +173,33 @@ func (s *Service) parseInviteTicket(ticket string) (*inviteTicketClaims, error) 
 // CompleteInviteRegistration 用第三方登录时签发的票据 + 邀请码完成建号。
 // 票据只能用于"新建账号"：对应账号一旦存在即失效，因此它不会成为一张可重放的登录凭证。
 func (s *Service) CompleteInviteRegistration(ctx context.Context, ticket, inviteCode string) (*UserLoginResult, error) {
-	if strings.TrimSpace(inviteCode) == "" {
-		return nil, ErrInviteCodeRequired
-	}
+	return s.CompleteRegistrationWithPhone(ctx, ticket, inviteCode, phone.PhoneProof{})
+}
+
+func (s *Service) CompleteRegistrationWithPhone(ctx context.Context, ticket, inviteCode string, proof phone.PhoneProof) (*UserLoginResult, error) {
 	claims, err := s.parseInviteTicket(ticket)
 	if err != nil {
 		return nil, err
+	}
+	verifyRegistration := func() (string, error) {
+		policy, err := s.loadRegistrationPolicy(inviteCode)
+		if err != nil {
+			return "", err
+		}
+		if !policy.Enabled {
+			return "", ErrRegistrationDisabled
+		}
+		if err := s.precheckInviteCode(policy); err != nil {
+			return "", err
+		}
+		var number string
+		if policy.RequirePhone {
+			number, err = s.verifyPhone(ctx, proof, "external", ticket)
+			if err != nil {
+				return "", err
+			}
+		}
+		return number, nil
 	}
 	switch {
 	case claims.Provider == inviteTicketProviderGoogle && claims.Google != nil:
@@ -184,7 +215,11 @@ func (s *Service) CompleteInviteRegistration(ctx context.Context, ticket, invite
 		if identity != nil || existing != nil {
 			return nil, ErrInviteTicketInvalid
 		}
-		return s.loginVerifiedGoogle(ctx, verified, inviteCode)
+		number, err := verifyRegistration()
+		if err != nil {
+			return nil, err
+		}
+		return s.loginVerifiedGoogle(ctx, verified, inviteCode, number)
 	case claims.Provider == inviteTicketProviderTG && claims.Telegram != nil:
 		verified := claims.Telegram
 		identity, err := s.getTelegramIdentityByVerifiedID(verified)
@@ -198,7 +233,11 @@ func (s *Service) CompleteInviteRegistration(ctx context.Context, ticket, invite
 		if identity != nil || existing != nil {
 			return nil, ErrInviteTicketInvalid
 		}
-		return s.loginVerifiedTelegram(verified, inviteCode)
+		number, err := verifyRegistration()
+		if err != nil {
+			return nil, err
+		}
+		return s.loginVerifiedTelegram(verified, inviteCode, number)
 	default:
 		return nil, ErrInviteTicketInvalid
 	}

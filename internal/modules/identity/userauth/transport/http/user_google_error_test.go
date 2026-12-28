@@ -17,6 +17,7 @@ import (
 	userdomain "github.com/dujiao-next/internal/modules/identity/user/domain"
 	resellercontract "github.com/dujiao-next/internal/modules/reseller/contract"
 	"github.com/dujiao-next/internal/platform/http/response"
+	"github.com/dujiao-next/internal/shared/visitorgeo"
 
 	"github.com/gin-gonic/gin"
 )
@@ -63,6 +64,7 @@ func (r *googleRedirectAuditRecorder) Record(
 	_ string,
 	_ string,
 	_ string,
+	_ visitorgeo.Location,
 ) {
 	r.calls++
 	r.email = email

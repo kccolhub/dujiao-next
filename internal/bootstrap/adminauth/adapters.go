@@ -6,18 +6,17 @@ import (
 	"fmt"
 	"strings"
 
-	totpapplication "github.com/dujiao-next/internal/modules/identity/totp/application"
-	"github.com/dujiao-next/internal/shared/passwordpolicy"
-
-	userdomain "github.com/dujiao-next/internal/modules/identity/user/domain"
-	usertotpapp "github.com/dujiao-next/internal/modules/identity/userauth/totp/application"
-
 	"github.com/dujiao-next/internal/cache"
 	auditlogapp "github.com/dujiao-next/internal/modules/auditlog/application"
 	adminauthapp "github.com/dujiao-next/internal/modules/identity/adminauth/application"
 	adminchallenge "github.com/dujiao-next/internal/modules/identity/adminauth/challenge"
 	admintotpapp "github.com/dujiao-next/internal/modules/identity/adminauth/totp/application"
 	adminauthtransport "github.com/dujiao-next/internal/modules/identity/adminauth/transport/http"
+	totpapplication "github.com/dujiao-next/internal/modules/identity/totp/application"
+	userdomain "github.com/dujiao-next/internal/modules/identity/user/domain"
+	usertotpapp "github.com/dujiao-next/internal/modules/identity/userauth/totp/application"
+	"github.com/dujiao-next/internal/shared/passwordpolicy"
+	"github.com/dujiao-next/internal/shared/visitorgeo"
 )
 
 type admin2FATOTPTransportAdapter struct {
@@ -198,7 +197,7 @@ type adminLoginRecorderAdapter struct {
 	logs *auditlogapp.AdminLoginService
 }
 
-func (a adminLoginRecorderAdapter) Record(adminID uint, username, eventType, status, failReason, clientIP, userAgent, requestID string, operatorID *uint) {
+func (a adminLoginRecorderAdapter) Record(adminID uint, username, eventType, status, failReason, clientIP, userAgent, requestID string, location visitorgeo.Location, operatorID *uint) {
 	if a.logs == nil {
 		return
 	}
@@ -209,6 +208,7 @@ func (a adminLoginRecorderAdapter) Record(adminID uint, username, eventType, sta
 		Status:     status,
 		FailReason: failReason,
 		ClientIP:   clientIP,
+		Location:   location,
 		UserAgent:  userAgent,
 		RequestID:  strings.TrimSpace(requestID),
 		OperatorID: operatorID,

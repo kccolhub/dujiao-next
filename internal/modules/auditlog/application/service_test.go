@@ -6,6 +6,7 @@ import (
 	"github.com/dujiao-next/internal/constants"
 	"github.com/dujiao-next/internal/modules/auditlog/contract"
 	"github.com/dujiao-next/internal/modules/auditlog/domain"
+	"github.com/dujiao-next/internal/shared/visitorgeo"
 )
 
 type userLoginRepositoryStub struct {
@@ -47,6 +48,7 @@ func TestUserLoginServiceRecordPreservesNormalizationContract(t *testing.T) {
 		Email:       " Alice@Example.COM ",
 		Status:      "unexpected",
 		ClientIP:    " 127.0.0.1 ",
+		Location:    visitorgeo.Location{Country: "CN", Region: "Guangdong", RegionCode: "GD", City: "Shenzhen"},
 		UserAgent:   " test-agent ",
 		LoginSource: "",
 		RequestID:   " request-1 ",
@@ -56,6 +58,9 @@ func TestUserLoginServiceRecordPreservesNormalizationContract(t *testing.T) {
 	}
 	if repo.created == nil {
 		t.Fatal("expected login log to be created")
+	}
+	if repo.created.Location.City != "Shenzhen" || repo.created.Location.RegionCode != "GD" {
+		t.Fatal("lost login location")
 	}
 	if repo.created.Email != "alice@example.com" {
 		t.Fatalf("expected normalized email, got %q", repo.created.Email)

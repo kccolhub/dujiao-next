@@ -8,6 +8,7 @@ import (
 	"github.com/dujiao-next/internal/constants"
 	"github.com/dujiao-next/internal/modules/auditlog/contract"
 	"github.com/dujiao-next/internal/modules/auditlog/domain"
+	"github.com/dujiao-next/internal/shared/visitorgeo"
 )
 
 // UserLoginService 用户登录日志服务
@@ -26,6 +27,7 @@ type UserLoginRecord struct {
 	Email       string
 	Status      string
 	FailReason  string
+	Location    visitorgeo.Location
 	ClientIP    string
 	UserAgent   string
 	LoginSource string
@@ -66,6 +68,7 @@ func (s *UserLoginService) Record(input UserLoginRecord) error {
 		Email:       email,
 		Status:      status,
 		FailReason:  failReason,
+		Location:    input.Location,
 		ClientIP:    strings.TrimSpace(input.ClientIP),
 		UserAgent:   strings.TrimSpace(input.UserAgent),
 		LoginSource: source,

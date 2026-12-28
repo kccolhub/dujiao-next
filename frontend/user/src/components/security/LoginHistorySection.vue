@@ -28,7 +28,11 @@
                 {{ loginStatusLabel(item.status) }}
               </Badge>
             </TableCell>
-            <TableCell class="px-4 font-mono text-xs text-muted-foreground">{{ item.client_ip || '-' }}</TableCell>
+            <TableCell class="px-4 font-mono text-xs text-muted-foreground">{{ item.client_ip || '-' }}
+              <div v-if="item.location?.country" class="mt-1 whitespace-nowrap font-sans text-xs text-muted-foreground">
+                {{ geoLabel(item.location, locale) }}
+              </div>
+            </TableCell>
             <TableCell class="px-4 text-xs text-muted-foreground">{{ loginReasonLabel(item.fail_reason) }}</TableCell>
           </TableRow>
         </TableBody>
@@ -43,7 +47,12 @@ import type { UserLoginLogItem } from '../../api/types'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 
-const { t } = useI18n()
+function geoLabel(loc: NonNullable<UserLoginLogItem['location']>, language: string) {
+  const country = loc.country && /^[A-Z]{2}$/.test(loc.country) ? new Intl.DisplayNames(language, { type: 'region' }).of(loc.country) : ''
+  return [...new Set([country, loc.region || loc.region_code, loc.city].filter(Boolean))].join(' · ')
+}
+
+const { t, locale } = useI18n()
 
 defineProps<{
   loading: boolean

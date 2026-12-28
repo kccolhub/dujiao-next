@@ -6,6 +6,7 @@ import (
 
 	"github.com/dujiao-next/internal/modules/auditlog/contract"
 	"github.com/dujiao-next/internal/modules/auditlog/domain"
+	"github.com/dujiao-next/internal/shared/visitorgeo"
 )
 
 // AdminLoginRecord 描述一次管理员认证或 2FA 操作的审计事实。
@@ -15,6 +16,7 @@ type AdminLoginRecord struct {
 	EventType  string
 	Status     string
 	FailReason string
+	Location   visitorgeo.Location
 	ClientIP   string
 	UserAgent  string
 	RequestID  string
@@ -40,6 +42,7 @@ func (s *AdminLoginService) Record(input AdminLoginRecord) error {
 		EventType:  strings.TrimSpace(input.EventType),
 		Status:     strings.TrimSpace(input.Status),
 		FailReason: strings.TrimSpace(input.FailReason),
+		Location:   input.Location,
 		ClientIP:   strings.TrimSpace(input.ClientIP),
 		UserAgent:  strings.TrimSpace(input.UserAgent),
 		RequestID:  strings.TrimSpace(input.RequestID),

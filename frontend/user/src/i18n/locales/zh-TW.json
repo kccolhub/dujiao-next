@@ -1034,6 +1034,21 @@
     }
   },
   "auth": {
+    "phone": {
+      "login": "手機登入",
+      "password": "信箱登入",
+      "label": "手機號碼",
+      "placeholder": "請輸入 11 位手機號碼",
+      "code": "簡訊驗證碼",
+      "send": "取得簡訊驗證碼",
+      "retry": "{seconds} 秒後重發",
+      "sent": "驗證碼已發送，請在有效期內輸入。",
+      "invalid": "請輸入正確的中國大陸手機號碼",
+      "emailFirst": "請先填寫註冊信箱",
+      "failed": "簡訊發送失敗，請稍後重試",
+      "complete": "完成註冊",
+      "bindHint": "首次登入需驗證手機號碼，綁定後可用簡訊驗證碼登入。"
+    },
     "common": {
       "sendCode": "發送驗證碼",
       "countdown": "{seconds}s",
@@ -1109,14 +1124,14 @@
     },
     "register": {
       "title": "用戶註冊",
-      "subtitle": "使用信箱註冊帳號並完成驗證。",
+      "subtitle": "使用信箱註冊，並驗證手機號碼以便下次用簡訊登入。",
       "emailLabel": "信箱",
       "emailPlaceholder": "請輸入信箱",
       "emailLocalPlaceholder": "請輸入信箱前綴",
       "emailDomainSelectHint": "請選擇信箱後綴，系統會自動組成完整信箱",
       "passwordLabel": "密碼",
       "passwordPlaceholder": "設定登入密碼",
-      "codeLabel": "驗證碼",
+      "codeLabel": "信箱驗證碼",
       "codePlaceholder": "輸入信箱驗證碼",
       "sendCode": "發送驗證碼",
       "create": "建立帳號",

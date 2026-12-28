@@ -3,7 +3,6 @@ package userauthwiring
 import (
 	"context"
 	"fmt"
-	userauthgormstore "github.com/dujiao-next/internal/modules/identity/userauth/infrastructure/gormstore"
 	"testing"
 	"time"
 
@@ -15,6 +14,8 @@ import (
 	userdomain "github.com/dujiao-next/internal/modules/identity/user/domain"
 	userstore "github.com/dujiao-next/internal/modules/identity/user/infrastructure/gormstore"
 	userauthapp "github.com/dujiao-next/internal/modules/identity/userauth/application"
+	phone "github.com/dujiao-next/internal/modules/identity/userauth/contract"
+	userauthgormstore "github.com/dujiao-next/internal/modules/identity/userauth/infrastructure/gormstore"
 	resellercontract "github.com/dujiao-next/internal/modules/reseller/contract"
 	settingsapp "github.com/dujiao-next/internal/modules/settings/application"
 	settingsstore "github.com/dujiao-next/internal/modules/settings/infrastructure/gormstore"
@@ -54,7 +55,7 @@ func TestLoginAdapterBindsTokenToRequestReseller(t *testing.T) {
 			t.Fatalf("%s token must carry rid=7, got claims=%+v err=%v", name, claims, err)
 		}
 	}
-	_, token, _, err := adapter.Register(ctx, "wiring@example.com", "Secret123", "", "", true, false)
+	_, token, _, err := adapter.Register(ctx, "wiring@example.com", "Secret123", "", "", true, false, phone.PhoneProof{})
 	if err != nil {
 		t.Fatalf("register failed: %v", err)
 	}

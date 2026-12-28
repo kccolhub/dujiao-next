@@ -12,6 +12,7 @@ import (
 type User struct {
 	ID                    uint         `gorm:"primarykey" json:"id"`                                         // 主键
 	Email                 string       `gorm:"uniqueIndex;not null" json:"email"`                            // 邮箱
+	Phone                 *string      `gorm:"size:11;uniqueIndex;default:null;<-:create" json:"-"`          // Verified mainland number. NULL for legacy users.
 	PasswordHash          string       `gorm:"not null" json:"-"`                                            // 密码哈希（不返回给前端）
 	PasswordSetupRequired bool         `gorm:"not null;default:false" json:"-"`                              // 是否需要首次设置密码（Telegram 自动建号场景）
 	DisplayName           string       `gorm:"default:''" json:"display_name"`                               // 昵称

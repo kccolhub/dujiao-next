@@ -6,19 +6,12 @@ import (
 	"crypto/subtle"
 	"errors"
 	"fmt"
-	"github.com/dujiao-next/internal/telegramidentity"
 	"math/big"
 	"net/mail"
+	"net/netip"
+	"regexp"
 	"strings"
 	"time"
-
-	usercontract "github.com/dujiao-next/internal/modules/identity/user/contract"
-	"github.com/dujiao-next/internal/shared/passwordpolicy"
-
-	userdomain "github.com/dujiao-next/internal/modules/identity/user/domain"
-
-	telegramauthapp "github.com/dujiao-next/internal/modules/identity/telegramauth/application"
-	settingsapp "github.com/dujiao-next/internal/modules/settings/application"
 
 	"github.com/dujiao-next/internal/cache"
 	"github.com/dujiao-next/internal/config"
@@ -28,8 +21,16 @@ import (
 	externalidentitycontract "github.com/dujiao-next/internal/modules/identity/externalidentity/contract"
 	googleauthapp "github.com/dujiao-next/internal/modules/identity/googleauth/application"
 	"github.com/dujiao-next/internal/modules/identity/jwttoken"
+	telegramauthapp "github.com/dujiao-next/internal/modules/identity/telegramauth/application"
+	usercontract "github.com/dujiao-next/internal/modules/identity/user/contract"
+	userdomain "github.com/dujiao-next/internal/modules/identity/user/domain"
 	"github.com/dujiao-next/internal/modules/identity/userauth/challenge"
+	phone "github.com/dujiao-next/internal/modules/identity/userauth/contract"
+	reseller "github.com/dujiao-next/internal/modules/reseller/contract"
+	settingsapp "github.com/dujiao-next/internal/modules/settings/application"
 	"github.com/dujiao-next/internal/shared/mailbrand"
+	"github.com/dujiao-next/internal/shared/passwordpolicy"
+	"github.com/dujiao-next/internal/telegramidentity"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -38,6 +39,7 @@ import (
 
 // Service 用户认证服务
 type Service struct {
+	sms                   SMSVerifier
 	cfg                   *config.Config
 	userRepo              usercontract.Store
 	userOAuthIdentityRepo externalidentitycontract.Store
@@ -287,6 +289,10 @@ func (s *Service) SendVerifyCode(ctx context.Context, email, purpose, locale, in
 
 // Register 用户注册
 func (s *Service) Register(email, password, code, inviteCode string, agreementAccepted bool, emailVerificationEnabled bool) (*userdomain.User, string, time.Time, error) {
+	return s.RegisterWithPhone(context.Background(), email, password, code, inviteCode, agreementAccepted, emailVerificationEnabled, phone.PhoneProof{})
+}
+
+func (s *Service) RegisterWithPhone(ctx context.Context, email, password, code, inviteCode string, agreementAccepted, emailVerificationEnabled bool, proof phone.PhoneProof) (*userdomain.User, string, time.Time, error) {
 	if !agreementAccepted {
 		return nil, "", time.Time{}, ErrAgreementRequired
 	}
@@ -316,8 +322,26 @@ func (s *Service) Register(email, password, code, inviteCode string, agreementAc
 		return nil, "", time.Time{}, ErrEmailExists
 	}
 
+	if !policy.Enabled {
+		return nil, "", time.Time{}, ErrRegistrationDisabled
+	}
+	// Check both factors before consuming the email code. ReserveAttempt still
+	// protects the comparison and MarkVerified is the final atomic claim.
+	var emailCode *emailverificationdomain.Code
 	if emailVerificationEnabled {
-		if _, err := s.verifyCode(normalized, constants.VerifyPurposeRegister, code); err != nil {
+		emailCode, err = s.checkCode(normalized, constants.VerifyPurposeRegister, code)
+		if err != nil {
+			return nil, "", time.Time{}, err
+		}
+	}
+	if policy.RequirePhone {
+		policy.Phone, err = s.verifyPhone(ctx, proof, "register", normalized)
+		if err != nil {
+			return nil, "", time.Time{}, err
+		}
+	}
+	if emailCode != nil {
+		if _, err = s.claimCode(emailCode); err != nil {
 			return nil, "", time.Time{}, err
 		}
 	}
@@ -339,7 +363,7 @@ func (s *Service) Register(email, password, code, inviteCode string, agreementAc
 		UpdatedAt:       now,
 	}
 
-	if err := s.createUserInTransaction(context.Background(), user, policy); err != nil {
+	if err := s.createUserInTransaction(ctx, user, policy); err != nil {
 		return nil, "", time.Time{}, err
 	}
 
@@ -386,8 +410,12 @@ func (s *Service) LoginStep1(email, password string, rememberMe bool) (*UserLogi
 		return nil, ErrInvalidCredentials
 	}
 
+	return s.finishLogin(user, rememberMe, constants.LoginLogSourceWeb)
+}
+
+func (s *Service) finishLogin(user *userdomain.User, rememberMe bool, source string) (*UserLoginResult, error) {
 	if user.TOTPEnabledAt != nil {
-		challenge, jti, expiresAt, err := s.IssueUserChallengeToken(user.ID, rememberMe)
+		challenge, jti, expiresAt, err := s.IssueUserChallengeTokenForSource(user.ID, rememberMe, source)
 		if err != nil {
 			return nil, err
 		}
@@ -457,6 +485,8 @@ func (s *Service) IssueUserChallengeTokenForSource(userID uint, rememberMe bool,
 
 func normalizeLoginSource(source string) string {
 	switch strings.ToLower(strings.TrimSpace(source)) {
+	case constants.LoginLogSourceSMS:
+		return constants.LoginLogSourceSMS
 	case constants.LoginLogSourceGoogle:
 		return constants.LoginLogSourceGoogle
 	case constants.LoginLogSourceTelegram:
@@ -512,6 +542,14 @@ func (s *Service) CompleteLoginAfter2FA(userID uint, rememberMe bool) (*UserLogi
 }
 
 func (s *Service) verifyCode(email, purpose, code string) (*emailverificationdomain.Code, error) {
+	record, err := s.checkCode(email, purpose, code)
+	if err != nil {
+		return nil, err
+	}
+	return s.claimCode(record)
+}
+
+func (s *Service) checkCode(email, purpose, code string) (*emailverificationdomain.Code, error) {
 	record, err := s.codeRepo.GetLatest(email, purpose)
 	if err != nil {
 		return nil, err
@@ -541,6 +579,13 @@ func (s *Service) verifyCode(email, purpose, code string) (*emailverificationdom
 		return nil, ErrVerifyCodeInvalid
 	}
 
+	return record, nil
+}
+func (s *Service) claimCode(record *emailverificationdomain.Code) (*emailverificationdomain.Code, error) {
+	now := time.Now()
+	if !record.ExpiresAt.After(now) {
+		return nil, ErrVerifyCodeExpired
+	}
 	marked, err := s.codeRepo.MarkVerified(record.ID, now)
 	if err != nil {
 		return nil, err
@@ -698,4 +743,111 @@ func randomNumericCode(length int) (string, error) {
 		b.WriteString(fmt.Sprintf("%d", n.Int64()))
 	}
 	return b.String(), nil
+}
+
+type SMSVerifier interface {
+	Send(ctx context.Context, number, ip, scope string) (phone.SMSChallenge, error)
+	Verify(ctx context.Context, proof phone.PhoneProof, scope string) error
+}
+
+// RequirePhone enables the phone policy for every account creation path, including OAuth and bot provisioning.
+func (s *Service) RequirePhone(client SMSVerifier) {
+	if client == nil {
+		panic("phone verification client required")
+	}
+	s.sms = client
+}
+
+var mainlandPhone = regexp.MustCompile(`^1[3-9][0-9]{9}$`)
+var smsCode = regexp.MustCompile(`^[0-9]{6}$`)
+
+func normalizePhone(input string) string {
+	return strings.TrimPrefix(strings.TrimSpace(input), "+86")
+}
+func phoneScope(ctx context.Context, purpose, subject string) string {
+	return fmt.Sprintf("%d:%s:%s", reseller.RequestResellerID(ctx), purpose, subject)
+}
+
+func (s *Service) SendSMS(ctx context.Context, req phone.SMSSend, ip string) (phone.SMSChallenge, error) {
+	var empty phone.SMSChallenge
+	req.Phone = normalizePhone(req.Phone)
+	if !mainlandPhone.MatchString(req.Phone) {
+		return empty, phone.ErrPhoneRequired
+	}
+	if _, err := netip.ParseAddr(ip); err != nil || s.sms == nil {
+		return empty, phone.ErrSMSUnavailable
+	}
+	var subject string
+	switch req.Purpose {
+	case "register", "external":
+		policy, err := s.loadRegistrationPolicy("")
+		if err != nil {
+			return empty, err
+		}
+		if !policy.Enabled {
+			return empty, ErrRegistrationDisabled
+		}
+		if req.Purpose == "register" {
+			subject, err = normalizeUserSuppliedEmail(req.Email)
+			if err != nil {
+				return empty, err
+			}
+			if err := settingsapp.CheckRegistrationEmailDomainAllowed(subject, policy.EmailDomain); err != nil {
+				return empty, err
+			}
+		} else {
+			subject = req.InviteTicket
+			if _, err := s.parseInviteTicket(subject); err != nil {
+				return empty, err
+			}
+		}
+	case "login":
+	default:
+		return empty, ErrInvalidVerifyPurpose
+	}
+	return s.sms.Send(ctx, req.Phone, ip, phoneScope(ctx, req.Purpose, subject))
+}
+
+func (s *Service) verifyPhone(ctx context.Context, proof phone.PhoneProof, purpose, subject string) (string, error) {
+	proof.Phone = normalizePhone(proof.Phone)
+	if !mainlandPhone.MatchString(proof.Phone) {
+		return "", phone.ErrPhoneRequired
+	}
+	if len(proof.Handle) != 48 || !smsCode.MatchString(proof.Code) {
+		return "", phone.ErrSMSInvalid
+	}
+	if s.sms == nil {
+		return "", phone.ErrSMSUnavailable
+	}
+	if err := s.sms.Verify(ctx, proof, phoneScope(ctx, purpose, subject)); err != nil {
+		return "", err
+	}
+	if purpose != "login" {
+		existing, err := s.userRepo.GetByPhone(proof.Phone)
+		if err != nil {
+			return "", err
+		}
+		if existing != nil {
+			return "", phone.ErrPhoneUsed
+		}
+	}
+	return proof.Phone, nil
+}
+
+func (s *Service) LoginSMS(ctx context.Context, proof phone.PhoneProof, remember bool) (*UserLoginResult, error) {
+	number, err := s.verifyPhone(ctx, proof, "login", "")
+	if err != nil {
+		return nil, err
+	}
+	user, err := s.userRepo.GetByPhone(number)
+	if err != nil {
+		return nil, err
+	}
+	if user == nil {
+		return nil, ErrInvalidCredentials
+	}
+	if strings.ToLower(user.Status) != constants.UserStatusActive {
+		return nil, ErrUserDisabled
+	}
+	return s.finishLogin(user, remember, constants.LoginLogSourceSMS)
 }

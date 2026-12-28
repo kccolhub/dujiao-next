@@ -1,6 +1,8 @@
 package container
 
 import (
+	"os"
+
 	"github.com/dujiao-next/internal/authz"
 	catalogproductbootstrap "github.com/dujiao-next/internal/bootstrap/catalogproduct"
 	mailbrandwiring "github.com/dujiao-next/internal/bootstrap/mailbrand"
@@ -19,6 +21,7 @@ import (
 	userauthapp "github.com/dujiao-next/internal/modules/identity/userauth/application"
 	userauthcachestore "github.com/dujiao-next/internal/modules/identity/userauth/infrastructure/cachestore"
 	userauthgormstore "github.com/dujiao-next/internal/modules/identity/userauth/infrastructure/gormstore"
+	smsclient "github.com/dujiao-next/internal/modules/identity/userauth/infrastructure/sms"
 	usertotpapp "github.com/dujiao-next/internal/modules/identity/userauth/totp/application"
 	notificationsmtp "github.com/dujiao-next/internal/modules/notification/infrastructure/smtp"
 	orderapp "github.com/dujiao-next/internal/modules/order/application"
@@ -110,6 +113,7 @@ func (c *Container) initIdentityAndCatalogServices() {
 	c.TelegramAuthService = telegramauthapp.NewService(c.Config.TelegramAuth, telegramauthcache.Options()...)
 	c.GoogleAuthService = googleauthapp.NewService(c.Config.GoogleAuth)
 	c.UserAuthService = userauthapp.NewService(c.Config, c.UserStore, c.ExternalIdentityStore, c.EmailVerificationStore, c.SettingService, c.EmailSender, c.TelegramAuthService)
+	c.UserAuthService.RequirePhone(smsclient.New(os.Getenv("VERIFICATION_URL"), os.Getenv("VERIFICATION_APP_TOKEN"), os.Getenv("VERIFICATION_SMS_TEMPLATE")))
 	c.UserAuthService.SetGoogleAuthService(c.GoogleAuthService)
 	c.UserAuthService.SetGoogleRedirectStore(userauthcachestore.NewGoogleRedirectStore())
 	c.UserAuthService.SetAuthUnitOfWork(userauthgormstore.New(gormdb.DB))

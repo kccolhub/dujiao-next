@@ -5,13 +5,13 @@ import (
 	"errors"
 	"time"
 
-	userdomain "github.com/dujiao-next/internal/modules/identity/user/domain"
-
 	"github.com/dujiao-next/internal/constants"
 	externalidentitydomain "github.com/dujiao-next/internal/modules/identity/externalidentity/domain"
+	userdomain "github.com/dujiao-next/internal/modules/identity/user/domain"
 	userpresenter "github.com/dujiao-next/internal/modules/identity/userauth/transport/presenter"
 	"github.com/dujiao-next/internal/platform/http/ginutil"
 	"github.com/dujiao-next/internal/platform/http/response"
+	"github.com/dujiao-next/internal/shared/visitorgeo"
 
 	"github.com/gin-gonic/gin"
 )
@@ -45,7 +45,7 @@ type AuthLoginResult struct {
 
 // LoginRecorder 记录用户登录审计日志。
 type LoginRecorder interface {
-	Record(email string, userID uint, status, failReason, source, clientIP, userAgent, requestID string)
+	Record(email string, userID uint, status, failReason, source, clientIP, userAgent, requestID string, location visitorgeo.Location)
 }
 
 // recordLoginEvent 记录一次登录事件（附带客户端 IP、UA 与请求 ID）。
@@ -55,7 +55,7 @@ func recordLoginEvent(recorder LoginRecorder, c *gin.Context, email string, user
 	}
 	requestID, _ := c.Get("request_id")
 	requestIDText, _ := requestID.(string)
-	recorder.Record(email, userID, status, failReason, source, c.ClientIP(), c.GetHeader("User-Agent"), requestIDText)
+	recorder.Record(email, userID, status, failReason, source, c.ClientIP(), c.GetHeader("User-Agent"), requestIDText, visitorgeo.Read(c))
 }
 
 // UserTelegramOIDCService 是 Telegram OIDC 端点所需的最小端口。

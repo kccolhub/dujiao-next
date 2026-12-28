@@ -4,29 +4,27 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	resellercontract "github.com/dujiao-next/internal/modules/reseller/contract"
 	"strings"
 	"time"
-
-	totpapplication "github.com/dujiao-next/internal/modules/identity/totp/application"
-	"github.com/dujiao-next/internal/shared/passwordpolicy"
-
-	usercontract "github.com/dujiao-next/internal/modules/identity/user/contract"
-
-	userdomain "github.com/dujiao-next/internal/modules/identity/user/domain"
-
-	settingsapp "github.com/dujiao-next/internal/modules/settings/application"
 
 	"github.com/dujiao-next/internal/cache"
 	auditlogapp "github.com/dujiao-next/internal/modules/auditlog/application"
 	externalidentitydomain "github.com/dujiao-next/internal/modules/identity/externalidentity/domain"
 	googleauthapp "github.com/dujiao-next/internal/modules/identity/googleauth/application"
 	telegramauthapp "github.com/dujiao-next/internal/modules/identity/telegramauth/application"
+	totpapplication "github.com/dujiao-next/internal/modules/identity/totp/application"
+	usercontract "github.com/dujiao-next/internal/modules/identity/user/contract"
+	userdomain "github.com/dujiao-next/internal/modules/identity/user/domain"
 	userauthapp "github.com/dujiao-next/internal/modules/identity/userauth/application"
 	"github.com/dujiao-next/internal/modules/identity/userauth/challenge"
+	phone "github.com/dujiao-next/internal/modules/identity/userauth/contract"
 	usertotpapp "github.com/dujiao-next/internal/modules/identity/userauth/totp/application"
 	userauthtransport "github.com/dujiao-next/internal/modules/identity/userauth/transport/http"
 	notificationcontract "github.com/dujiao-next/internal/modules/notification/contract"
+	resellercontract "github.com/dujiao-next/internal/modules/reseller/contract"
+	settingsapp "github.com/dujiao-next/internal/modules/settings/application"
+	"github.com/dujiao-next/internal/shared/passwordpolicy"
+	"github.com/dujiao-next/internal/shared/visitorgeo"
 )
 
 // userProfileTransportAdapter 将用户认证服务适配为用户资料 transport 端口。
@@ -281,8 +279,8 @@ type userInviteTransportAdapter struct {
 	auth *userauthapp.Service
 }
 
-func (a userInviteTransportAdapter) CompleteInviteRegistration(ctx context.Context, ticket, inviteCode string) (*userauthtransport.AuthLoginResult, error) {
-	res, err := a.auth.CompleteInviteRegistration(ctx, ticket, inviteCode)
+func (a userInviteTransportAdapter) CompleteInviteRegistration(ctx context.Context, ticket, inviteCode string, proof phone.PhoneProof) (*userauthtransport.AuthLoginResult, error) {
+	res, err := a.auth.CompleteRegistrationWithPhone(ctx, ticket, inviteCode, proof)
 	if err != nil {
 		return nil, mapUserAuthTransportError(err)
 	}
@@ -409,13 +407,26 @@ func (a userLoginTransportAdapter) GetEmailVerificationEnabled(defaultValue bool
 	return a.settings.GetEmailVerificationEnabled(defaultValue)
 }
 
-func (a userLoginTransportAdapter) Register(ctx context.Context, email, password, code, inviteCode string, agreementAccepted, emailVerificationEnabled bool) (*userdomain.User, string, time.Time, error) {
-	user, token, expiresAt, err := a.auth.Register(email, password, code, inviteCode, agreementAccepted, emailVerificationEnabled)
+func (a userLoginTransportAdapter) Register(ctx context.Context, email, password, code, inviteCode string, agreementAccepted, emailVerificationEnabled bool, proof phone.PhoneProof) (*userdomain.User, string, time.Time, error) {
+	user, token, expiresAt, err := a.auth.RegisterWithPhone(ctx, email, password, code, inviteCode, agreementAccepted, emailVerificationEnabled, proof)
 	if err != nil {
 		return user, token, expiresAt, mapUserAuthTransportError(err)
 	}
 	token, err = a.auth.BindUserTokenTenant(token, resellercontract.RequestResellerID(ctx))
 	return user, token, expiresAt, err
+}
+
+func (a userLoginTransportAdapter) SendSMS(ctx context.Context, req phone.SMSSend, ip string) (phone.SMSChallenge, error) {
+	challenge, err := a.auth.SendSMS(ctx, req, ip)
+	return challenge, mapUserAuthTransportError(err)
+}
+
+func (a userLoginTransportAdapter) LoginSMS(ctx context.Context, proof phone.PhoneProof, remember bool) (*userauthtransport.AuthLoginResult, error) {
+	res, err := a.auth.LoginSMS(ctx, proof, remember)
+	if err != nil {
+		return nil, mapUserAuthTransportError(err)
+	}
+	return toUserAuthTransportLoginResult(ctx, a.auth, res)
 }
 
 func (a userLoginTransportAdapter) LoginStep1(ctx context.Context, email, password string, rememberMe bool) (*userauthtransport.AuthLoginResult, error) {
@@ -431,7 +442,7 @@ type userLoginRecorderAdapter struct {
 	logs *auditlogapp.UserLoginService
 }
 
-func (a userLoginRecorderAdapter) Record(email string, userID uint, status, failReason, source, clientIP, userAgent, requestID string) {
+func (a userLoginRecorderAdapter) Record(email string, userID uint, status, failReason, source, clientIP, userAgent, requestID string, location visitorgeo.Location) {
 	if a.logs == nil {
 		return
 	}
@@ -441,6 +452,7 @@ func (a userLoginRecorderAdapter) Record(email string, userID uint, status, fail
 		Status:      status,
 		FailReason:  failReason,
 		ClientIP:    clientIP,
+		Location:    location,
 		UserAgent:   userAgent,
 		LoginSource: source,
 		RequestID:   strings.TrimSpace(requestID),

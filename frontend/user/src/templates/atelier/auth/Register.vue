@@ -156,6 +156,8 @@
               </div>
             </div>
 
+            <PhoneVerification v-model="proof" purpose="register" :subject="registrationEmail" />
+
             <label class="flex cursor-pointer items-start gap-3 rounded-[14px] border bg-background px-4 py-3 text-xs text-muted-foreground">
               <Checkbox v-model="agreed" class="mt-0.5" />
               <span class="leading-5">
@@ -192,6 +194,7 @@
 </template>
 
 <script setup lang="ts">
+import PhoneVerification from '@/components/PhoneVerification.vue'
 import { useI18n } from 'vue-i18n'
 import { ChevronLeft, Eye, EyeOff, Lock, Mail, ShieldCheck, Ticket, UserPlus } from 'lucide-vue-next'
 import ImageCaptcha from '../../../components/captcha/ImageCaptcha.vue'
@@ -207,7 +210,7 @@ const { t } = useI18n()
 
 const {
   userAuthStore, brandSiteName,
-  email, emailLocalPart, selectedEmailDomain, password, showPassword, code, agreed, inviteCode, inviteOnlyEnabled, loginLink,
+  proof, registrationEmail, email, emailLocalPart, selectedEmailDomain, password, showPassword, code, agreed, inviteCode, inviteOnlyEnabled, loginLink,
   passwordStrength, error, sending, countdown,
   captchaPayload, turnstileToken, imageCaptchaRef, turnstileRef,
   captchaProvider, sendCodeCaptchaEnabled, turnstileSiteKey,

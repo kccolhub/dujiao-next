@@ -214,6 +214,32 @@ Or with Docker:
 docker run -d -p 8080:8080 -v $PWD/config.yml:/app/config.yml:ro dujiaonext/dujiao-next:latest
 ```
 
+### SMS registration and login
+
+New storefront accounts require a verified mainland China phone number, including
+first-time Google and Telegram users. Existing accounts can still sign in as before.
+Bot users must finish phone verification on the storefront before using the bot.
+A verified number belongs to one account. SMS sign-in still requires TOTP when enabled.
+
+Enable Redis and configure these environment variables on the server before rollout.
+
+| Variable | Value |
+| --- | --- |
+| `VERIFICATION_URL` | Internal base URL of micro-service-verification, without the API path |
+| `VERIFICATION_APP_TOKEN` | Dedicated application token issued in the verification console |
+| `VERIFICATION_SMS_TEMPLATE` | Allowed SMS template alias, default `common_verify` |
+
+Keep the token on the server. Configure the SMS provider only in the verification
+service. Missing credentials or Redis block registration and SMS sign-in.
+Use a dedicated verification application per environment.
+
+`POST /api/v1/auth/phone/send` accepts `phone`, `purpose` and the configured
+`captcha_payload`. Use `register` with `email`, `external` with `invite_ticket`, or
+`login`. Submit the returned `sms_ticket`, `phone` and six-digit string `sms_code`
+alongside the usual registration fields to `/auth/register` or `/auth/invite/complete`,
+or to `/auth/phone/login` with optional `remember_me`. All paths use the same
+`/api/v1` prefix. The external verification ID stays in Redis for up to five minutes.
+
 ## Quick Start (Develop)
 
 Run the backend and the two frontends separately for hot reload:

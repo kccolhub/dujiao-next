@@ -10,6 +10,7 @@ import (
 
 	"github.com/dujiao-next/internal/constants"
 	userdomain "github.com/dujiao-next/internal/modules/identity/user/domain"
+	"github.com/dujiao-next/internal/shared/visitorgeo"
 
 	"github.com/gin-gonic/gin"
 )
@@ -77,7 +78,7 @@ type sourceTestLoginRecorder struct {
 	records []sourceTestLoginRecord
 }
 
-func (r *sourceTestLoginRecorder) Record(_ string, _ uint, status, _, source, _, _, _ string) {
+func (r *sourceTestLoginRecorder) Record(_ string, _ uint, status, _, source, _, _, _ string, _ visitorgeo.Location) {
 	r.records = append(r.records, sourceTestLoginRecord{source: source, status: status})
 }
 

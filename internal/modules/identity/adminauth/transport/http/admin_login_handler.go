@@ -3,13 +3,13 @@ package adminauthhttp
 import (
 	"errors"
 
-	ginutil "github.com/dujiao-next/internal/platform/http/ginutil"
-
 	"github.com/dujiao-next/internal/constants"
 	"github.com/dujiao-next/internal/i18n"
 	captcha "github.com/dujiao-next/internal/modules/captcha/contract"
 	captchahttp "github.com/dujiao-next/internal/modules/captcha/transport/http"
+	ginutil "github.com/dujiao-next/internal/platform/http/ginutil"
 	"github.com/dujiao-next/internal/platform/http/response"
+	"github.com/dujiao-next/internal/shared/visitorgeo"
 
 	"github.com/gin-gonic/gin"
 )
@@ -76,7 +76,7 @@ func (h *AdminLoginHandler) writeLoginLog(c *gin.Context, adminID uint, username
 			requestID = value
 		}
 	}
-	h.recorder.Record(adminID, username, eventType, status, failReason, c.ClientIP(), c.Request.UserAgent(), requestID, operatorID)
+	h.recorder.Record(adminID, username, eventType, status, failReason, c.ClientIP(), c.Request.UserAgent(), requestID, visitorgeo.Read(c), operatorID)
 }
 
 // LoginRequest 登录请求。

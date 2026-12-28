@@ -85,80 +85,89 @@
 
         <!-- 常规登录表单 -->
         <form v-else class="space-y-5" @submit.prevent="handleLogin">
-          <FormField :label="t('auth.login.emailLabel')" :error="formValidation.getError('email')">
-            <template #icon><Mail class="h-3.5 w-3.5" aria-hidden="true" /></template>
-            <template #default="{ id, hasError, describedBy }">
-              <Input
-                :id="id"
-                v-model="email"
-                type="email"
-                required
-                class="h-11 rounded-[12px]"
-                :class="{ 'ring-2 ring-destructive/50': hasError }"
-                :aria-invalid="hasError"
-                :aria-describedby="describedBy"
-                :placeholder="t('auth.login.emailPlaceholder')"
-                @blur="formValidation.touchField('email', email)"
-              />
-            </template>
-          </FormField>
-
-          <FormField :label="t('auth.login.passwordLabel')" :error="formValidation.getError('password')">
-            <template #icon><Lock class="h-3.5 w-3.5" aria-hidden="true" /></template>
-            <template #default="{ id, hasError, describedBy }">
-              <div class="relative">
+          <div class="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+            <button v-for="mode in [false, true]" :key="String(mode)" type="button" :aria-pressed="phoneMode === mode"
+              class="rounded-lg px-2 py-2 text-sm font-medium transition"
+              :class="mode === phoneMode ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'"
+              @click="phoneMode = mode">{{ t(mode ? 'auth.phone.login' : 'auth.phone.password') }}</button>
+          </div>
+          <PhoneVerification v-if="phoneMode" v-model="proof" purpose="login" />
+          <template v-else>
+            <FormField :label="t('auth.login.emailLabel')" :error="formValidation.getError('email')">
+              <template #icon><Mail class="h-3.5 w-3.5" aria-hidden="true" /></template>
+              <template #default="{ id, hasError, describedBy }">
                 <Input
                   :id="id"
-                  v-model="password"
-                  :type="showPassword ? 'text' : 'password'"
+                  v-model="email"
+                  type="email"
                   required
-                  class="h-11 rounded-[12px] pr-10"
+                  class="h-11 rounded-[12px]"
                   :class="{ 'ring-2 ring-destructive/50': hasError }"
                   :aria-invalid="hasError"
                   :aria-describedby="describedBy"
-                  :placeholder="t('auth.login.passwordPlaceholder')"
-                  @blur="formValidation.touchField('password', password)"
+                  :placeholder="t('auth.login.emailPlaceholder')"
+                  @blur="formValidation.touchField('email', email)"
                 />
-                <button
-                  type="button"
-                  class="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-                  :aria-label="showPassword ? t('auth.common.hidePassword') : t('auth.common.showPassword')"
-                  @click="showPassword = !showPassword"
-                >
-                  <EyeOff v-if="showPassword" class="h-4 w-4" aria-hidden="true" />
-                  <Eye v-else class="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-            </template>
-          </FormField>
+              </template>
+            </FormField>
 
-          <div v-if="loginCaptchaEnabled">
-            <label class="mb-2 flex items-center gap-1.5 text-[12.5px] font-semibold text-muted-foreground">
-              <ShieldCheck class="h-3.5 w-3.5 opacity-60" />
-              {{ t('auth.common.captchaLabel') }}
-            </label>
-            <ImageCaptcha
-              v-if="captchaProvider === 'image'"
-              ref="imageCaptchaRef"
-              v-model="captchaPayload"
-              :disabled="userAuthStore.loading"
-              @config-stale="handleCaptchaConfigStale"
-            />
-            <TurnstileCaptcha
-              v-else-if="captchaProvider === 'turnstile'"
-              ref="turnstileRef"
-              v-model="turnstileToken"
-              :site-key="turnstileSiteKey"
-            />
-          </div>
+            <FormField :label="t('auth.login.passwordLabel')" :error="formValidation.getError('password')">
+              <template #icon><Lock class="h-3.5 w-3.5" aria-hidden="true" /></template>
+              <template #default="{ id, hasError, describedBy }">
+                <div class="relative">
+                  <Input
+                    :id="id"
+                    v-model="password"
+                    :type="showPassword ? 'text' : 'password'"
+                    required
+                    class="h-11 rounded-[12px] pr-10"
+                    :class="{ 'ring-2 ring-destructive/50': hasError }"
+                    :aria-invalid="hasError"
+                    :aria-describedby="describedBy"
+                    :placeholder="t('auth.login.passwordPlaceholder')"
+                    @blur="formValidation.touchField('password', password)"
+                  />
+                  <button
+                    type="button"
+                    class="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+                    :aria-label="showPassword ? t('auth.common.hidePassword') : t('auth.common.showPassword')"
+                    @click="showPassword = !showPassword"
+                  >
+                    <EyeOff v-if="showPassword" class="h-4 w-4" aria-hidden="true" />
+                    <Eye v-else class="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </template>
+            </FormField>
 
+            <div v-if="loginCaptchaEnabled">
+              <label class="mb-2 flex items-center gap-1.5 text-[12.5px] font-semibold text-muted-foreground">
+                <ShieldCheck class="h-3.5 w-3.5 opacity-60" />
+                {{ t('auth.common.captchaLabel') }}
+              </label>
+              <ImageCaptcha
+                v-if="captchaProvider === 'image'"
+                ref="imageCaptchaRef"
+                v-model="captchaPayload"
+                :disabled="userAuthStore.loading"
+                @config-stale="handleCaptchaConfigStale"
+              />
+              <TurnstileCaptcha
+                v-else-if="captchaProvider === 'turnstile'"
+                ref="turnstileRef"
+                v-model="turnstileToken"
+                :site-key="turnstileSiteKey"
+              />
+            </div>
+
+          </template>
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
             <label class="inline-flex cursor-pointer items-center gap-2">
               <Checkbox v-model="rememberMe" />
               {{ t('auth.login.rememberMe') }}
             </label>
             <RouterLink
-              v-if="emailVerificationEnabled"
+              v-if="!phoneMode && emailVerificationEnabled"
               to="/auth/forgot"
               class="font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
@@ -239,6 +248,7 @@
 </template>
 
 <script setup lang="ts">
+import PhoneVerification from '@/components/PhoneVerification.vue'
 import { useI18n } from 'vue-i18n'
 import { ChevronLeft, Eye, EyeOff, Lock, LogIn, Mail, ShieldCheck } from 'lucide-vue-next'
 import ImageCaptcha from '../../../components/captcha/ImageCaptcha.vue'
@@ -256,7 +266,7 @@ const { t } = useI18n()
 
 const {
   userAuthStore, brandSiteName,
-  email, password, showPassword, rememberMe,
+  phoneMode, proof, email, password, showPassword, rememberMe,
   step, totpMode, totpCode, recoveryCode, challengeRemainingSeconds, handleVerify2FA, cancel2FA,
   error, info, formValidation,
   loginCaptchaEnabled, captchaProvider, captchaPayload, turnstileToken, turnstileSiteKey,

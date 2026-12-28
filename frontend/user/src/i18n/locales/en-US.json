@@ -1034,6 +1034,21 @@
     }
   },
   "auth": {
+    "phone": {
+      "login": "Phone",
+      "password": "Email",
+      "label": "Mobile number",
+      "placeholder": "11-digit mainland China number",
+      "code": "SMS code",
+      "send": "Send SMS",
+      "retry": "Retry in {seconds}s",
+      "sent": "Code sent. Enter it before it expires.",
+      "invalid": "Enter a valid mainland China mobile number",
+      "emailFirst": "Enter your registration email first",
+      "failed": "Unable to send SMS. Try again later.",
+      "complete": "Complete registration",
+      "bindHint": "Verify your mobile number to finish creating your account and sign in by SMS."
+    },
     "common": {
       "sendCode": "Send code",
       "countdown": "{seconds}s",
@@ -1109,14 +1124,14 @@
     },
     "register": {
       "title": "User Registration",
-      "subtitle": "Register with email and complete verification.",
+      "subtitle": "Register with your email and verify your phone to sign in by SMS.",
       "emailLabel": "Email",
       "emailPlaceholder": "Enter email",
       "emailLocalPlaceholder": "Enter email prefix",
       "emailDomainSelectHint": "Choose an email domain; the full email address is composed automatically",
       "passwordLabel": "Password",
       "passwordPlaceholder": "Set login password",
-      "codeLabel": "Verification code",
+      "codeLabel": "Email code",
       "codePlaceholder": "Enter email code",
       "sendCode": "Send code",
       "create": "Create account",

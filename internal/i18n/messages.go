@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/dujiao-next/internal/constants"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -41,6 +42,11 @@ var messages = map[string]map[string]string{
 		"error.reseller_subdomain_base_missing":          "分销系统二级域名基础域名未配置，请先配置 reseller.subdomain_base",
 		"error.internal_error":                           "服务器内部错误",
 		"error.email_invalid":                            "邮箱格式不正确",
+		"error.phone_required":                           "请验证中国大陆手机号",
+		"error.phone_used":                               "手机号已绑定其他账号",
+		"error.sms_invalid":                              "短信验证码无效或已过期",
+		"error.sms_unavailable":                          "短信验证服务暂不可用",
+		"error.phone_unbound":                            "该手机号未绑定账号",
 		"error.verify_purpose_invalid":                   "验证码用途无效",
 		"error.email_exists":                             "邮箱已注册",
 		"error.profile_empty":                            "请至少填写一项资料",
@@ -441,6 +447,11 @@ var messages = map[string]map[string]string{
 		"error.reseller_subdomain_base_missing":          "分銷系統二級域名基礎域名未配置，請先配置 reseller.subdomain_base",
 		"error.internal_error":                           "伺服器內部錯誤",
 		"error.email_invalid":                            "郵箱格式不正確",
+		"error.phone_required":                           "請驗證中國大陸手機號碼",
+		"error.phone_used":                               "手機號碼已綁定其他帳號",
+		"error.sms_invalid":                              "簡訊驗證碼無效或已過期",
+		"error.sms_unavailable":                          "簡訊驗證服務暫時無法使用",
+		"error.phone_unbound":                            "該手機號碼未綁定帳號",
 		"error.verify_purpose_invalid":                   "驗證碼用途無效",
 		"error.email_exists":                             "郵箱已註冊",
 		"error.profile_empty":                            "請至少填寫一項資料",
@@ -841,6 +852,11 @@ var messages = map[string]map[string]string{
 		"error.reseller_subdomain_base_missing":          "Reseller subdomain base is not configured. Configure reseller.subdomain_base first",
 		"error.internal_error":                           "Internal server error",
 		"error.email_invalid":                            "Invalid email format",
+		"error.phone_required":                           "Verify a mainland China mobile number",
+		"error.phone_used":                               "This phone is already linked to an account",
+		"error.sms_invalid":                              "Invalid or expired SMS code",
+		"error.sms_unavailable":                          "SMS verification is unavailable",
+		"error.phone_unbound":                            "No account is linked to this phone",
 		"error.verify_purpose_invalid":                   "Invalid verification purpose",
 		"error.email_exists":                             "Email already registered",
 		"error.profile_empty":                            "Please provide at least one profile field",

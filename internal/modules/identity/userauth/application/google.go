@@ -14,6 +14,7 @@ import (
 	externalidentitydomain "github.com/dujiao-next/internal/modules/identity/externalidentity/domain"
 	googleauthapp "github.com/dujiao-next/internal/modules/identity/googleauth/application"
 	userdomain "github.com/dujiao-next/internal/modules/identity/user/domain"
+	phone "github.com/dujiao-next/internal/modules/identity/userauth/contract"
 	settingsapp "github.com/dujiao-next/internal/modules/settings/application"
 
 	"golang.org/x/crypto/bcrypt"
@@ -60,16 +61,16 @@ func (s *Service) LoginWithGoogle(input LoginWithGoogleInput) (*UserLoginResult,
 	if err != nil {
 		return nil, err
 	}
-	return s.loginVerifiedGoogle(ctx, verified, "")
+	return s.loginVerifiedGoogle(ctx, verified, "", "")
 }
 
 // LoginVerifiedGoogle completes login after the dedicated Google verifier has
 // authenticated and normalized the credential.
 func (s *Service) LoginVerifiedGoogle(verified *googleauthapp.VerifiedIdentity) (*UserLoginResult, error) {
-	return s.loginVerifiedGoogle(context.Background(), verified, "")
+	return s.loginVerifiedGoogle(context.Background(), verified, "", "")
 }
 
-func (s *Service) loginVerifiedGoogle(ctx context.Context, verified *googleauthapp.VerifiedIdentity, inviteCode string) (*UserLoginResult, error) {
+func (s *Service) loginVerifiedGoogle(ctx context.Context, verified *googleauthapp.VerifiedIdentity, inviteCode, number string) (*UserLoginResult, error) {
 	if s == nil || s.userOAuthIdentityRepo == nil || s.authUnitOfWork == nil {
 		return nil, googleauthapp.ErrGoogleAuthConfigInvalid
 	}
@@ -107,6 +108,7 @@ func (s *Service) loginVerifiedGoogle(ctx context.Context, verified *googleautha
 				if lookupErr != nil {
 					return nil, lookupErr
 				}
+				registration.Phone = number
 				registrationLoaded = true
 			}
 		}
@@ -120,7 +122,7 @@ func (s *Service) loginVerifiedGoogle(ctx context.Context, verified *googleautha
 			registrationLoaded,
 		)
 		if txErr != nil {
-			if errors.Is(txErr, ErrInviteCodeRequired) {
+			if errors.Is(txErr, ErrInviteCodeRequired) || errors.Is(txErr, phone.ErrPhoneRequired) {
 				return s.inviteRequiredResult(inviteTicketClaims{Provider: inviteTicketProviderGoogle, Google: verified})
 			}
 			if errors.Is(txErr, errGoogleLoginMappingChanged) && attempt == 0 {

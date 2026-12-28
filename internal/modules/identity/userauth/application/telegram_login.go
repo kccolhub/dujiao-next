@@ -5,11 +5,11 @@ import (
 	"errors"
 	"time"
 
-	userdomain "github.com/dujiao-next/internal/modules/identity/user/domain"
-
 	"github.com/dujiao-next/internal/constants"
 	externalidentitydomain "github.com/dujiao-next/internal/modules/identity/externalidentity/domain"
 	telegramauthapp "github.com/dujiao-next/internal/modules/identity/telegramauth/application"
+	userdomain "github.com/dujiao-next/internal/modules/identity/user/domain"
+	phone "github.com/dujiao-next/internal/modules/identity/userauth/contract"
 )
 
 // LoginWithTelegramInput Telegram 登录输入
@@ -59,10 +59,10 @@ func (s *Service) LoginWithTelegramMiniApp(input LoginWithTelegramMiniAppInput) 
 // LoginVerifiedTelegram completes a login after a trusted Telegram verifier
 // has authenticated and normalized the upstream identity.
 func (s *Service) LoginVerifiedTelegram(verified *telegramauthapp.IdentityVerified) (*UserLoginResult, error) {
-	return s.loginVerifiedTelegram(verified, "")
+	return s.loginVerifiedTelegram(verified, "", "")
 }
 
-func (s *Service) loginVerifiedTelegram(verified *telegramauthapp.IdentityVerified, inviteCode string) (*UserLoginResult, error) {
+func (s *Service) loginVerifiedTelegram(verified *telegramauthapp.IdentityVerified, inviteCode, number string) (*UserLoginResult, error) {
 	identity, err := s.getTelegramIdentityByVerifiedID(verified)
 	if err != nil {
 		return nil, err
@@ -86,8 +86,8 @@ func (s *Service) loginVerifiedTelegram(verified *telegramauthapp.IdentityVerifi
 			}
 		}
 	} else {
-		user, err = s.findOrCreateTelegramUser(verified, inviteCode)
-		if errors.Is(err, ErrInviteCodeRequired) {
+		user, err = s.findOrCreateTelegramUser(verified, inviteCode, number)
+		if errors.Is(err, ErrInviteCodeRequired) || errors.Is(err, phone.ErrPhoneRequired) {
 			return s.inviteRequiredResult(inviteTicketClaims{Provider: inviteTicketProviderTG, Telegram: verified})
 		}
 		if err != nil {

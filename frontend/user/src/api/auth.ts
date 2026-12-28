@@ -2,7 +2,15 @@ import { api, userApi } from './client'
 import type { GoogleCredentialPayload, TelegramAuthPayload, TelegramMiniAppAuthPayload } from './types'
 import { GOOGLE_REDIRECT_API_PATHS } from '../utils/googleRedirect'
 
+export type PhoneProof = { phone: string; sms_code: string; sms_ticket: string }
+export function emptyPhoneProof(): PhoneProof {
+    return { phone: '', sms_code: '', sms_ticket: '' }
+}
+
 export const userAuthAPI = {
+    sendSMS: (data: { purpose: string; phone: string; email?: string; invite_ticket?: string; captcha_payload?: import('./types').CaptchaPayload }) =>
+        userApi.post('/auth/phone/send', data),
+    loginSMS: (data: PhoneProof & { remember_me: boolean }) => userApi.post('/auth/phone/login', data),
     sendVerifyCode: (data: any) => userApi.post('/auth/send-verify-code', data),
     register: (data: any) => userApi.post('/auth/register', data),
     login: (data: any) => userApi.post('/auth/login', data),
@@ -19,7 +27,7 @@ export const userAuthAPI = {
         userApi.post(GOOGLE_REDIRECT_API_PATHS.loginIntent, {}, { credentials: 'include' }),
     googleRedirectExchange: () =>
         userApi.post(GOOGLE_REDIRECT_API_PATHS.loginExchange, {}, { credentials: 'include' }),
-    completeInviteRegistration: (data: { invite_ticket: string; invite_code: string }) =>
+    completeInviteRegistration: (data: PhoneProof & { invite_ticket: string; invite_code: string }) =>
         userApi.post('/auth/invite/complete', data),
     forgotPassword: (data: any) => userApi.post('/auth/forgot-password', data),
 }

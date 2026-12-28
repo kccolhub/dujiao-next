@@ -2,13 +2,13 @@ package userstore
 
 import (
 	"errors"
-	"github.com/dujiao-next/internal/persistence/gormutil"
 	"strings"
 	"time"
 
 	"github.com/dujiao-next/internal/constants"
 	usercontract "github.com/dujiao-next/internal/modules/identity/user/contract"
 	userdomain "github.com/dujiao-next/internal/modules/identity/user/domain"
+	"github.com/dujiao-next/internal/persistence/gormutil"
 
 	"gorm.io/gorm"
 )
@@ -27,6 +27,17 @@ func New(db *gorm.DB) *Store {
 func (r *Store) GetByEmail(email string) (*userdomain.User, error) {
 	var user userdomain.User
 	if err := r.db.Where("email = ? AND deleted_at IS NULL", email).First(&user).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &user, nil
+}
+
+func (r *Store) GetByPhone(phone string) (*userdomain.User, error) {
+	var user userdomain.User
+	if err := r.db.Where("phone = ? AND deleted_at IS NULL", phone).First(&user).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
 		}

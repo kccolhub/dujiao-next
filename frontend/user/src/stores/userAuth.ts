@@ -1,3 +1,4 @@
+import type { PhoneProof } from '../api/auth'
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
@@ -80,7 +81,7 @@ export const useUserAuthStore = defineStore('user-auth', () => {
     const login = async (payload: any) => {
         loading.value = true
         try {
-            const response = await userAuthAPI.login(payload)
+            const response = await (payload.phone ? userAuthAPI.loginSMS(payload) : userAuthAPI.login(payload))
             return handleLoginResponse(response.data.data)
         } finally {
             loading.value = false
@@ -179,10 +180,11 @@ export const useUserAuthStore = defineStore('user-auth', () => {
         inviteTicket.value = ''
     }
 
-    const completeInviteRegistration = async (inviteCode: string) => {
+    const completeInviteRegistration = async (inviteCode: string, proof: PhoneProof) => {
         loading.value = true
         try {
             const response = await userAuthAPI.completeInviteRegistration({
+                ...proof,
                 invite_ticket: inviteTicket.value,
                 invite_code: inviteCode,
             })

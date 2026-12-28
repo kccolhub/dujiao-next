@@ -1,3 +1,4 @@
+import { emptyPhoneProof } from '../api/auth'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserAuthStore } from '../stores/userAuth'
@@ -19,6 +20,7 @@ export function useRegister() {
   const userAuthStore = useUserAuthStore()
   const appStore = useAppStore()
   const { t } = useI18n()
+  const proof = ref(emptyPhoneProof())
 
   const brandSiteName = computed(() => {
     const siteName = String(appStore.config?.brand?.site_name || '').trim()
@@ -222,6 +224,7 @@ export function useRegister() {
     }
     try {
       await userAuthStore.register({
+        ...proof.value,
         email: currentEmail,
         password: password.value,
         code: emailVerificationEnabled.value ? code.value : '',
@@ -242,7 +245,7 @@ export function useRegister() {
   })
 
   return {
-    userAuthStore,
+    userAuthStore, proof, registrationEmail,
     brandSiteName,
     email,
     emailLocalPart,
