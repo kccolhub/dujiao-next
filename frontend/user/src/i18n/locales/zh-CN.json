@@ -983,6 +983,12 @@
   },
   "auth": {
     "phone": {
+      "bind": "绑定手机号",
+      "linkHint": "绑定后可用短信验证码登录。请在登录后 15 分钟内获取验证码。",
+      "linked": "已绑定手机号",
+      "confirm": "确认绑定",
+      "success": "手机号绑定成功",
+      "bindFailed": "绑定失败，请稍后重试",
       "login": "手机登录",
       "password": "邮箱登录",
       "label": "手机号",

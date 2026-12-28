@@ -1035,6 +1035,12 @@
   },
   "auth": {
     "phone": {
+      "bind": "Link phone number",
+      "linkHint": "Link a number to sign in by SMS. Request the code within 15 minutes of signing in.",
+      "linked": "Linked phone number",
+      "confirm": "Confirm phone number",
+      "success": "Phone number linked",
+      "bindFailed": "Could not link your phone. Please try again later.",
       "login": "Phone",
       "password": "Email",
       "label": "Mobile number",

@@ -1,4 +1,6 @@
 import { userApi } from './client'
+import type { PhoneProof } from './auth'
+import type { CaptchaPayload } from './types'
 import type {
     UpdateUserProfilePayload,
     SendChangeEmailCodePayload,
@@ -12,6 +14,8 @@ import { GOOGLE_REDIRECT_API_PATHS } from '../utils/googleRedirect'
 
 export const userProfileAPI = {
     current: () => userApi.get('/me'),
+    sendBindingSMS: (data: { phone: string; captcha_payload?: CaptchaPayload }) => userApi.post('/me/phone/send', data),
+    bindPhone: (proof: PhoneProof) => userApi.post('/me/phone/bind', proof),
     productPrices: () => userApi.get('/me/product-prices'),
     loginLogs: (params?: any) => userApi.get('/me/login-logs', { params }),
     updateProfile: (data: UpdateUserProfilePayload) => userApi.put('/me/profile', data),

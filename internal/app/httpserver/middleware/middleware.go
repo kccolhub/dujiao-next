@@ -382,6 +382,9 @@ func UserJWTAuthMiddleware(secretKey string, userRepo usercontract.Store) gin.Ha
 			return
 		}
 
+		if claims.IssuedAt != nil {
+			c.Set("user_token_issued_at", claims.IssuedAt.Time)
+		}
 		if cached, hit, cacheErr := cache.GetUserAuthState(c.Request.Context(), claims.UserID); cacheErr == nil && hit && cached != nil {
 			if !isActiveUserStatus(cached.Status) {
 				msg := i18n.T(i18n.ResolveLocale(c), "error.user_disabled")

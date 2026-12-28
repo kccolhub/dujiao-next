@@ -15,6 +15,8 @@
         <AlertDescription>{{ securityAlert.message }}</AlertDescription>
       </Alert>
 
+      <PhoneBindingSection v-if="userProfileStore.profile" :key="userProfileStore.profile.id" />
+
       <TelegramBindingSection
         :telegram-enabled="telegramEnabled"
         :telegram-bound="telegramBound"
@@ -121,6 +123,7 @@ import {
   storeGoogleRedirectIntent,
   tryBuildGoogleRedirectCredentialCallbackURL,
 } from '../../utils/googleRedirect'
+import PhoneBindingSection from '../../components/security/PhoneBindingSection.vue'
 import TelegramBindingSection from '../../components/security/TelegramBindingSection.vue'
 import GoogleBindingSection from '../../components/security/GoogleBindingSection.vue'
 import EmailChangeForm from '../../components/security/EmailChangeForm.vue'

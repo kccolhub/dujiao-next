@@ -107,3 +107,55 @@ func TestPhoneRequiredForExternalAccounts(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, again.Token)
 }
+
+func TestFirstPhoneBindingForExistingUsers(t *testing.T) {
+	svc, _, db := newRegistrationDomainPolicyAuthService(t)
+	ctx := t.Context()
+	a, _, _, err := svc.Register("first@example.com", "Secret123", "", "", true, false)
+	require.NoError(t, err)
+	b, _, _, err := svc.Register("second@example.com", "Secret123", "", "", true, false)
+	require.NoError(t, err)
+	sms := new(phoneStub)
+	svc.RequirePhone(sms)
+	const number = "13800000000"
+	const ip = "192.0.2.5"
+	proof := phone.PhoneProof{Phone: number, Code: "012345", Handle: strings.Repeat("a", 48)}
+	_, err = svc.SendSMS(ctx, phone.SMSSend{Phone: number, Purpose: "bind"}, ip)
+	require.ErrorIs(t, err, userauthapp.ErrInvalidVerifyPurpose)
+	_, err = svc.SendSMS(ctx, phone.SMSSend{Phone: number, Purpose: "login"}, ip)
+	require.NoError(t, err)
+	require.ErrorIs(t, svc.BindPhone(ctx, a.ID, proof), phone.ErrSMSInvalid)
+	_, err = svc.LoginSMS(ctx, proof, false)
+	require.ErrorIs(t, err, userauthapp.ErrInvalidCredentials)
+	var count int64
+	require.NoError(t, db.Model(&userdomain.User{}).Count(&count).Error)
+	require.EqualValues(t, 2, count)
+
+	_, err = svc.SendBindingSMS(ctx, a.ID, number, ip)
+	require.NoError(t, err)
+	require.ErrorIs(t, svc.BindPhone(ctx, b.ID, proof), phone.ErrSMSInvalid)
+	_, err = svc.LoginSMS(ctx, proof, false)
+	require.ErrorIs(t, err, phone.ErrSMSInvalid)
+	firstTicket := *sms
+	_, err = svc.SendBindingSMS(ctx, a.ID, "13900000000", ip)
+	require.NoError(t, err)
+	secondTicket := *sms
+	*sms = firstTicket
+	require.NoError(t, svc.BindPhone(ctx, a.ID, proof))
+	require.ErrorIs(t, svc.BindPhone(ctx, a.ID, proof), phone.ErrSMSInvalid)
+	*sms = secondTicket
+	otherProof := proof
+	otherProof.Phone = "13900000000"
+	require.ErrorIs(t, svc.BindPhone(ctx, a.ID, otherProof), phone.ErrAlreadyBound)
+	_, err = svc.SendBindingSMS(ctx, a.ID, otherProof.Phone, ip)
+	require.ErrorIs(t, err, phone.ErrAlreadyBound)
+	_, err = svc.SendBindingSMS(ctx, b.ID, number, ip)
+	require.NoError(t, err)
+	require.ErrorIs(t, svc.BindPhone(ctx, b.ID, proof), phone.ErrPhoneUsed)
+	_, err = svc.SendSMS(ctx, phone.SMSSend{Phone: number, Purpose: "login"}, ip)
+	require.NoError(t, err)
+	login, err := svc.LoginSMS(ctx, proof, false)
+	require.NoError(t, err)
+	require.Equal(t, a.ID, login.User.ID)
+	require.Equal(t, number, *login.User.Phone)
+}

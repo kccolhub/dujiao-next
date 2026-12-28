@@ -87,3 +87,17 @@ func TestUserAuthBriefRespFields(t *testing.T) {
 		t.Errorf("expected email brief@test.com, got %s", resp.Email)
 	}
 }
+
+func TestProfileOnlyRevealsMaskedPhone(t *testing.T) {
+	user := &userdomain.User{}
+	if NewUserProfileResp(user, "", "").MaskedPhone != "" {
+		t.Fatal("old account shown as bound")
+	}
+	number := "13800001234"
+	user.Phone = &number
+	resp := NewUserProfileResp(user, "", "")
+	body, err := json.Marshal(resp)
+	if err != nil || resp.MaskedPhone != "138****1234" || strings.Contains(string(body), number) {
+		t.Fatal("phone masking failed")
+	}
+}

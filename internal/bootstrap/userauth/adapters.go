@@ -421,6 +421,14 @@ func (a userLoginTransportAdapter) SendSMS(ctx context.Context, req phone.SMSSen
 	return challenge, mapUserAuthTransportError(err)
 }
 
+func (a userLoginTransportAdapter) SendBindingSMS(ctx context.Context, userID uint, number, ip string) (phone.SMSChallenge, error) {
+	return a.auth.SendBindingSMS(ctx, userID, number, ip)
+}
+
+func (a userLoginTransportAdapter) BindPhone(ctx context.Context, userID uint, proof phone.PhoneProof) error {
+	return a.auth.BindPhone(ctx, userID, proof)
+}
+
 func (a userLoginTransportAdapter) LoginSMS(ctx context.Context, proof phone.PhoneProof, remember bool) (*userauthtransport.AuthLoginResult, error) {
 	res, err := a.auth.LoginSMS(ctx, proof, remember)
 	if err != nil {

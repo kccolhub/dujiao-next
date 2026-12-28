@@ -2,6 +2,7 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { userAuthAPI, type CaptchaPayload } from '@/api'
+import { userProfileAPI } from '@/api/user'
 import type { PhoneProof } from '@/api/auth'
 import { useAppStore } from '@/stores/app'
 import ImageCaptcha from './captcha/ImageCaptcha.vue'
@@ -9,7 +10,7 @@ import TurnstileCaptcha from './captcha/TurnstileCaptcha.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
-const props = defineProps<{ purpose: 'login' | 'register' | 'external'; subject?: string }>()
+const props = defineProps<{ purpose: 'login' | 'register' | 'external' | 'bind'; subject?: string }>()
 const proof = defineModel<PhoneProof>({ required: true })
 const { t } = useI18n()
 const app = useAppStore()
@@ -45,12 +46,14 @@ async function send() {
   sending.value = true
   error.value = ''
   try {
-    const response = await userAuthAPI.sendSMS({
-      purpose: props.purpose, phone,
-      email: props.purpose === 'register' ? subject : undefined,
-      invite_ticket: props.purpose === 'external' ? subject : undefined,
-      captcha_payload: enabled.value ? (token.value ? { turnstile_token: token.value } : payload.value) : undefined,
-    })
+    const captcha_payload = enabled.value ? (token.value ? { turnstile_token: token.value } : payload.value) : undefined
+    const response = props.purpose === 'bind'
+      ? await userProfileAPI.sendBindingSMS({ phone, captcha_payload })
+      : await userAuthAPI.sendSMS({
+          purpose: props.purpose, phone, captcha_payload,
+          email: props.purpose === 'register' ? subject : undefined,
+          invite_ticket: props.purpose === 'external' ? subject : undefined,
+        })
     if (phone !== proof.value.phone || subject !== props.subject) return
     proof.value.sms_ticket = response.data.data.sms_ticket
     proof.value.sms_code = ''

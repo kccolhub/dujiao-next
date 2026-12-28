@@ -11,6 +11,7 @@ import (
 
 // UserProfileResp 用户资料响应
 type UserProfileResp struct {
+	MaskedPhone        string       `json:"masked_phone,omitempty"`
 	ID                 uint         `json:"id"`
 	Email              string       `json:"email"`
 	Nickname           string       `json:"nickname"`
@@ -28,7 +29,13 @@ func NewUserProfileResp(user *userdomain.User, emailMode, passwordMode string) U
 	if user == nil {
 		return UserProfileResp{}
 	}
+	var maskedPhone string
+	if user.Phone != nil && len(*user.Phone) == 11 {
+		number := *user.Phone
+		maskedPhone = number[:3] + "****" + number[7:]
+	}
 	return UserProfileResp{
+		MaskedPhone:        maskedPhone,
 		ID:                 user.ID,
 		Email:              user.Email,
 		Nickname:           user.DisplayName,

@@ -31,6 +31,8 @@ type UserLoginSettings interface {
 
 // UserLoginAuth 是注册/登录端点所需的认证端口。
 type UserLoginAuth interface {
+	SendBindingSMS(context.Context, uint, string, string) (phone.SMSChallenge, error)
+	BindPhone(context.Context, uint, phone.PhoneProof) error
 	SendSMS(context.Context, phone.SMSSend, string) (phone.SMSChallenge, error)
 	LoginSMS(context.Context, phone.PhoneProof, bool) (*AuthLoginResult, error)
 	Register(ctx context.Context, email, password, code, inviteCode string, agreementAccepted, emailVerificationEnabled bool, proof phone.PhoneProof) (*userdomain.User, string, time.Time, error)
@@ -324,6 +326,8 @@ func respondPhoneError(c *gin.Context, err error) bool {
 		ginutil.RespondError(c, response.CodeBadRequest, "error.phone_required", nil)
 	case errors.Is(err, phone.ErrSMSInvalid):
 		ginutil.RespondError(c, response.CodeBadRequest, "error.sms_invalid", nil)
+	case errors.Is(err, phone.ErrAlreadyBound):
+		ginutil.RespondError(c, response.CodeBadRequest, "error.phone_already_bound", nil)
 	case errors.Is(err, phone.ErrPhoneUsed):
 		ginutil.RespondError(c, response.CodeBadRequest, "error.phone_used", nil)
 	case errors.Is(err, phone.ErrSMSLimited):
@@ -336,7 +340,45 @@ func respondPhoneError(c *gin.Context, err error) bool {
 	return true
 }
 
+func (h *UserLoginHandler) BindPhone(c *gin.Context) {
+	id, ok := ginutil.GetUserID(c)
+	if !ok {
+		return
+	}
+	var proof phone.PhoneProof
+	if c.ShouldBindJSON(&proof) != nil {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
+		return
+	}
+	if err := h.auth.BindPhone(c.Request.Context(), id, proof); err != nil {
+		if !respondPhoneError(c, err) {
+			ginutil.RespondError(c, response.CodeInternal, "error.phone_bind_failed", nil)
+		}
+		return
+	}
+	response.Success(c, gin.H{"bound": true})
+}
+
+func (h *UserLoginHandler) SendBindingSMS(c *gin.Context) {
+	id, ok := ginutil.GetUserID(c)
+	if !ok || id == 0 {
+		return
+	}
+	// Only recently authenticated users may request a binding challenge.
+	// The resulting account-bound ticket has its own short expiry.
+	age := time.Since(c.GetTime("user_token_issued_at"))
+	if age < 0 || age > 15*time.Minute {
+		ginutil.RespondError(c, response.CodeForbidden, "error.phone_login_again", nil)
+		return
+	}
+	h.sendSMS(c, id)
+}
+
 func (h *UserLoginHandler) SendSMS(c *gin.Context) {
+	h.sendSMS(c, 0)
+}
+
+func (h *UserLoginHandler) sendSMS(c *gin.Context, bindUserID uint) {
 	var req struct {
 		phone.SMSSend
 		Captcha captchahttp.CaptchaPayloadRequest `json:"captcha_payload"`
@@ -346,7 +388,7 @@ func (h *UserLoginHandler) SendSMS(c *gin.Context) {
 		return
 	}
 	scene := constants.CaptchaSceneRegisterSendCode
-	if req.Purpose == "login" {
+	if bindUserID == 0 && req.Purpose == "login" {
 		scene = constants.CaptchaSceneLogin
 	}
 	if h.captcha != nil {
@@ -362,7 +404,13 @@ func (h *UserLoginHandler) SendSMS(c *gin.Context) {
 			return
 		}
 	}
-	result, err := h.auth.SendSMS(c.Request.Context(), req.SMSSend, c.ClientIP())
+	var result phone.SMSChallenge
+	var err error
+	if bindUserID != 0 {
+		result, err = h.auth.SendBindingSMS(c.Request.Context(), bindUserID, req.Phone, c.ClientIP())
+	} else {
+		result, err = h.auth.SendSMS(c.Request.Context(), req.SMSSend, c.ClientIP())
+	}
 	if err != nil {
 		if respondPhoneError(c, err) || respondInviteCodeError(c, err) {
 			return

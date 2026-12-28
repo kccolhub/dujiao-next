@@ -834,6 +834,48 @@ func (s *Service) verifyPhone(ctx context.Context, proof phone.PhoneProof, purpo
 	return proof.Phone, nil
 }
 
+// Binding tickets are scoped to the signed-in user and storefront.
+func (s *Service) SendBindingSMS(ctx context.Context, userID uint, number, ip string) (phone.SMSChallenge, error) {
+	var empty phone.SMSChallenge
+	number = normalizePhone(number)
+	if !mainlandPhone.MatchString(number) {
+		return empty, phone.ErrPhoneRequired
+	}
+	if _, err := netip.ParseAddr(ip); err != nil || s.sms == nil || userID == 0 {
+		return empty, phone.ErrSMSUnavailable
+	}
+	user, err := s.userRepo.GetByID(userID)
+	if err != nil || user == nil || user.Status != constants.UserStatusActive {
+		return empty, phone.ErrSMSUnavailable
+	}
+	if user.Phone != nil {
+		return empty, phone.ErrAlreadyBound
+	}
+	return s.sms.Send(ctx, number, ip, phoneScope(ctx, "bind", fmt.Sprint(userID)))
+}
+
+func (s *Service) BindPhone(ctx context.Context, userID uint, proof phone.PhoneProof) error {
+	if userID == 0 {
+		return phone.ErrSMSInvalid
+	}
+	number, err := s.verifyPhone(ctx, proof, "bind", fmt.Sprint(userID))
+	if err != nil {
+		return err
+	}
+	changed, err := s.userRepo.BindPhoneIfUnset(userID, number)
+	if err != nil {
+		// A concurrent registration may have won the unique phone constraint.
+		if owner, lookupErr := s.userRepo.GetByPhone(number); lookupErr == nil && owner != nil {
+			return phone.ErrPhoneUsed
+		}
+		return err
+	}
+	if !changed {
+		return phone.ErrAlreadyBound
+	}
+	return nil
+}
+
 func (s *Service) LoginSMS(ctx context.Context, proof phone.PhoneProof, remember bool) (*UserLoginResult, error) {
 	number, err := s.verifyPhone(ctx, proof, "login", "")
 	if err != nil {

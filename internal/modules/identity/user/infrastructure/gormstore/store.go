@@ -35,6 +35,15 @@ func (r *Store) GetByEmail(email string) (*userdomain.User, error) {
 	return &user, nil
 }
 
+// BindPhoneIfUnset is the only update allowed for the create-only phone field.
+// Concurrent binds cannot replace an existing number, even after a stale read.
+func (r *Store) BindPhoneIfUnset(userID uint, number string) (bool, error) {
+	result := r.db.Table("users").
+		Where("id = ? AND phone IS NULL AND status = ? AND deleted_at IS NULL", userID, constants.UserStatusActive).
+		Updates(map[string]any{"phone": number, "updated_at": time.Now()})
+	return result.RowsAffected == 1, result.Error
+}
+
 func (r *Store) GetByPhone(phone string) (*userdomain.User, error) {
 	var user userdomain.User
 	if err := r.db.Where("phone = ? AND deleted_at IS NULL", phone).First(&user).Error; err != nil {

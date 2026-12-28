@@ -1,4 +1,5 @@
 export interface UserProfileData {
+    masked_phone?: string
     id: number
     email: string
     nickname: string

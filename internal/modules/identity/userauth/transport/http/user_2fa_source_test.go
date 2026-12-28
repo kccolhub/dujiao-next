@@ -10,6 +10,7 @@ import (
 
 	"github.com/dujiao-next/internal/constants"
 	userdomain "github.com/dujiao-next/internal/modules/identity/user/domain"
+	phone "github.com/dujiao-next/internal/modules/identity/userauth/contract"
 	"github.com/dujiao-next/internal/shared/visitorgeo"
 
 	"github.com/gin-gonic/gin"
@@ -112,6 +113,48 @@ func TestVerifyUser2FAPreservesExternalLoginSource(t *testing.T) {
 			}
 			if loginRecorder.records[0].status != constants.LoginLogStatusSuccess {
 				t.Fatalf("login status = %q", loginRecorder.records[0].status)
+			}
+		})
+	}
+}
+
+type bindingAuthStub struct {
+	UserLoginAuth
+	boundID uint
+}
+
+func (a *bindingAuthStub) SendBindingSMS(_ context.Context, id uint, number, ip string) (phone.SMSChallenge, error) {
+	a.boundID = id
+	return phone.SMSChallenge{Handle: "ticket"}, nil
+}
+
+func TestBindingUsesRecentAuthenticatedAccount(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		id     uint
+		issued time.Time
+		want   uint
+	}{
+		{"anonymous", 0, time.Now(), 0},
+		{"no issued time", 7, time.Time{}, 0},
+		{"expired", 7, time.Now().Add(-16 * time.Minute), 0},
+		{"recent", 7, time.Now().Add(-time.Minute), 7},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			auth := &bindingAuthStub{}
+			h := UserLoginHandler{auth: auth}
+			w := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(w)
+			c.Request = httptest.NewRequest(http.MethodPost, "/me/phone/send", bytes.NewBufferString(`{"user_id":9,"phone":"13800000000","purpose":"login"}`))
+			if tc.id != 0 {
+				c.Set("user_id", tc.id)
+			}
+			if !tc.issued.IsZero() {
+				c.Set("user_token_issued_at", tc.issued)
+			}
+			h.SendBindingSMS(c)
+			if tc.want != auth.boundID {
+				t.Fatalf("want authenticated account %d, got %d", tc.want, auth.boundID)
 			}
 		})
 	}

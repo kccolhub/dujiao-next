@@ -24,6 +24,7 @@ type ListFilter struct {
 
 // Store is the persistence port for user accounts and their authentication state.
 type Store interface {
+	BindPhoneIfUnset(userID uint, number string) (bool, error)
 	GetByPhone(string) (*userdomain.User, error)
 	GetByEmail(string) (*userdomain.User, error)
 	GetByID(uint) (*userdomain.User, error)

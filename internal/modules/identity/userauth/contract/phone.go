@@ -4,6 +4,7 @@ import "errors"
 
 var (
 	ErrPhoneRequired  = errors.New("verified phone required")
+	ErrAlreadyBound   = errors.New("account already has a phone")
 	ErrPhoneUsed      = errors.New("phone already bound")
 	ErrSMSInvalid     = errors.New("invalid SMS verification")
 	ErrSMSUnavailable = errors.New("SMS verification unavailable")

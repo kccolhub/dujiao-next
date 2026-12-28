@@ -11,6 +11,14 @@ func RegisterUserProfileRoutes(user gin.IRoutes, handler *UserProfileHandler) {
 	user.PUT("/me/profile", handler.UpdateUserProfile)
 }
 
+func RegisterUserPhoneRoutes(user gin.IRoutes, handler *UserLoginHandler, rateLimit gin.HandlerFunc) {
+	if user == nil || handler == nil || rateLimit == nil {
+		panic("user phone routes: required dependency is nil")
+	}
+	user.POST("/me/phone/send", rateLimit, handler.SendBindingSMS)
+	user.POST("/me/phone/bind", rateLimit, handler.BindPhone)
+}
+
 // RegisterUserEmailRoutes 注册当前用户更换邮箱端点。
 func RegisterUserEmailRoutes(user gin.IRoutes, handler *UserEmailHandler) {
 	if user == nil || handler == nil {
