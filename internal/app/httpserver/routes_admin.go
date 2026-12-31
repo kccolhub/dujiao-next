@@ -10,6 +10,7 @@ import (
 	affiliatetransport "github.com/dujiao-next/internal/modules/affiliate/transport/http"
 	analyticstransport "github.com/dujiao-next/internal/modules/analytics/transport/http"
 	apicredentialtransport "github.com/dujiao-next/internal/modules/apicredential/transport/http"
+	applehttp "github.com/dujiao-next/internal/modules/applegiftcard/transport/http"
 	auditlogtransport "github.com/dujiao-next/internal/modules/auditlog/transport/http"
 	cardsecrettransport "github.com/dujiao-next/internal/modules/cardsecret/transport/http"
 	categoryhttp "github.com/dujiao-next/internal/modules/catalog/category/transport/http"
@@ -179,6 +180,7 @@ func registerAdminRoutes(
 	// API 凭证审核管理
 	apicredentialtransport.RegisterAdminRoutes(authorized, adminApiCredentialHandler)
 	externalhttp.RegisterAdminRoutes(authorized, externalhttp.New(c.ExternalFulfillmentService))
+	authorized.GET("/apple-gift-card-records", applehttp.New(c.AppleGiftCards, "").List)
 
 	// 站点对接连接管理
 	siteconnectiontransport.RegisterAdminRoutes(authorized, siteconnectiontransport.NewAdminHandler(

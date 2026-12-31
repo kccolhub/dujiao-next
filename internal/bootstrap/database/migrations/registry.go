@@ -2,6 +2,7 @@ package migrations
 
 import (
 	"github.com/dujiao-next/internal/constants"
+	appledomain "github.com/dujiao-next/internal/modules/applegiftcard/domain"
 	"github.com/dujiao-next/internal/platform/database/gormdb"
 	"gorm.io/gorm"
 
@@ -76,6 +77,7 @@ func AutoMigrate() error {
 		&paymentdomain.PaymentChannel{},
 		&paymentdomain.Payment{},
 		&cardsecretdomain.Secret{},
+		&appledomain.Record{},
 		&cardsecretdomain.Batch{},
 		&giftcarddomain.GiftCard{},
 		&giftcarddomain.GiftCardBatch{},

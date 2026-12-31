@@ -49,6 +49,12 @@ const routes = [
         meta: { permission: 'GET:/admin/card-secrets' },
       },
       {
+        path: 'apple-gift-card-records',
+        name: 'apple-gift-card-records',
+        component: () => import('@/views/admin/AppleGiftCardRecords.vue'),
+        meta: { permission: 'GET:/admin/apple-gift-card-records' },
+      },
+      {
         path: 'card-secret-imports',
         name: 'card-secret-imports',
         component: () => import('@/views/admin/CardSecretImports.vue'),

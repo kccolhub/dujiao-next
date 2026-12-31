@@ -3,6 +3,8 @@ package container
 import (
 	"fmt"
 	analyticsgormstore "github.com/dujiao-next/internal/modules/analytics/infrastructure/gormstore"
+	appleapp "github.com/dujiao-next/internal/modules/applegiftcard/application"
+	applestore "github.com/dujiao-next/internal/modules/applegiftcard/infrastructure/gormstore"
 
 	affiliategormstore "github.com/dujiao-next/internal/modules/affiliate/infrastructure/gormstore"
 	apicredentialgormstore "github.com/dujiao-next/internal/modules/apicredential/infrastructure/gormstore"
@@ -61,6 +63,7 @@ func (c *Container) initRepositories() error {
 	c.PaymentStore = paymentgormstore.New(db, c.Config.App.SecretKey)
 	c.PaymentChannelStore = paymentgormstore.NewChannelStore(db)
 	c.CardSecretRepo = cardsecretgormstore.New(db)
+	c.AppleGiftCards = appleapp.New(applestore.New(db), c.Config.App.SecretKey)
 	c.ExternalFulfillmentService = externalapp.New(externalstore.New(db, consumeExternalCard, countExternalStock, describeExternalSKU))
 	c.CardSecretBatchRepo = cardsecretgormstore.NewBatch(db)
 	c.GiftCardRepo = giftcardgormstore.New(db)

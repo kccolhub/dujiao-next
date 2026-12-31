@@ -152,6 +152,12 @@ const navGroups = computed<NavGroup[]>(() => {
           permission: 'GET:/admin/card-secrets',
         },
         {
+          label: t('admin.navItems.appleGiftRecords'),
+          to: '/apple-gift-card-records',
+          icon: Gift,
+          permission: 'GET:/admin/apple-gift-card-records',
+        },
+        {
           label: t('admin.navItems.cardSecretImports'),
           to: '/card-secret-imports',
           icon: KeyRound,

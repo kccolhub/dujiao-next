@@ -9,6 +9,7 @@ import (
 	analyticscontract "github.com/dujiao-next/internal/modules/analytics/contract"
 	apicredentialapp "github.com/dujiao-next/internal/modules/apicredential/application"
 	apicredentialcontract "github.com/dujiao-next/internal/modules/apicredential/contract"
+	appleapp "github.com/dujiao-next/internal/modules/applegiftcard/application"
 	auditlogapp "github.com/dujiao-next/internal/modules/auditlog/application"
 	auditlogcontract "github.com/dujiao-next/internal/modules/auditlog/contract"
 	captchaapp "github.com/dujiao-next/internal/modules/captcha/application"
@@ -104,6 +105,7 @@ type Container struct {
 	PaymentChannelStore        paymentcontract.ChannelStore
 	CardSecretRepo             *cardsecretgormstore.Store
 	ExternalFulfillmentService *externalapp.Service
+	AppleGiftCards             *appleapp.Service
 	CardSecretBatchRepo        *cardsecretgormstore.BatchStore
 	GiftCardRepo               *giftcardgormstore.Store
 	FulfillmentStore           fulfillmentcontract.Store

@@ -604,6 +604,8 @@ export const adminAPI = {
   importCardSecretCSV: (formData: FormData) =>
     api.post('/admin/card-secrets/import', formData),
   getCardSecrets: (params?: Record<string, unknown>) => api.get('/admin/card-secrets', { params }),
+  getAppleGiftRecords: (params: { page: number; page_size: number; kind?: string; q?: string }) =>
+    api.get('/admin/apple-gift-card-records', { params }),
   updateCardSecret: (id: number, data: Partial<AdminCardSecret>) => api.put(`/admin/card-secrets/${id}`, data),
   batchUpdateCardSecretStatus: (data: AdminBatchCardSecretStatusPayload) =>
     api.patch('/admin/card-secrets/batch-status', data),

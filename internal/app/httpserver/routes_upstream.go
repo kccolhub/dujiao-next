@@ -3,8 +3,10 @@ package httpserver
 import (
 	"github.com/dujiao-next/internal/app/container"
 	"github.com/dujiao-next/internal/app/httpserver/middleware"
+	applehttp "github.com/dujiao-next/internal/modules/applegiftcard/transport/http"
 	externalhttp "github.com/dujiao-next/internal/modules/externalfulfillment/transport/http"
 	upstreamtransport "github.com/dujiao-next/internal/modules/upstreamapi/transport/http"
+	"os"
 
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
@@ -23,6 +25,9 @@ func registerUpstreamRoutes(
 	upstreamAPI.Use(middleware.RateLimitMiddleware(redisClient, upstreamAPIRule, middleware.KeyByUpstreamApiKey))
 	upstreamAPI.Use(middleware.UpstreamAPIAuthMiddleware(c.ApiCredentialRepo))
 	upstreamtransport.RegisterAuthenticatedRoutes(upstreamAPI, upstreamHandler)
+	if keyURL := os.Getenv("APPLE_GIFT_CARD_MTA_KEY_URL"); keyURL != "" {
+		apiV1.POST("/integrations/apple-gift-card-us", middleware.RateLimitMiddleware(redisClient, upstreamAPIRule, middleware.KeyByIP), applehttp.New(c.AppleGiftCards, keyURL).Ingest)
+	}
 	apiV1.POST("/fulfillments/allocate", middleware.RateLimitMiddleware(redisClient, upstreamAPIRule, middleware.KeyByIP), externalhttp.New(c.ExternalFulfillmentService).Allocate)
 	apiV1.GET("/fulfillments/allocate", middleware.RateLimitMiddleware(redisClient, upstreamAPIRule, middleware.KeyByIP), externalhttp.New(c.ExternalFulfillmentService).Stock)
 
