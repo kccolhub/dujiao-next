@@ -80,6 +80,7 @@ func AutoMigrate() error {
 		&cardsecretdomain.Secret{},
 		&appledomain.Record{},
 		&appledomain.Binding{},
+		&appledomain.ReviewPolicy{},
 		&cardsecretdomain.Batch{},
 		&giftcarddomain.GiftCard{},
 		&giftcarddomain.GiftCardBatch{},

@@ -6,6 +6,8 @@ import (
 )
 
 type Inventory interface {
+	StrictReview(context.Context) (bool, error)
+	SetStrictReview(ctx context.Context, strict bool, admin uint) error
 	Bindings(context.Context) ([]domain.Binding, error)
 	Unbind(context.Context, string, uint) error
 	SaveBinding(context.Context, domain.Binding) (domain.Binding, error)

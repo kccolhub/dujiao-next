@@ -4,7 +4,8 @@ import i18n from '@/i18n'
 import Records from './AppleGiftCardRecords.vue'
 
 const api = vi.hoisted(() => ({
-  getAppleGiftDetail: vi.fn(), getAppleGiftRecords: vi.fn(), getAppleBindings: vi.fn(), stockAppleGift: vi.fn(),
+  getAppleReview: vi.fn().mockResolvedValue({ data: { data: { strict_review: true } } }),
+  setAppleReview: vi.fn(), getAppleGiftDetail: vi.fn(), getAppleGiftRecords: vi.fn(), getAppleBindings: vi.fn(), stockAppleGift: vi.fn(),
   getProducts: vi.fn(), saveAppleBinding: vi.fn(),
 }))
 vi.mock('@/api/admin', () => ({ adminAPI: api }))
@@ -79,5 +80,45 @@ it('loads the original PIN only on opening the record and isolates HTML', async 
   } finally {
     app.unmount()
     root.remove()
+  }
+})
+
+it('confirms disabling strict review without backfilling or changing the verification result', async () => {
+  const root = document.createElement('div')
+  document.body.appendChild(root)
+  let strict = true
+  const setting = () => ({ data: { data: { strict_review: strict } } })
+  api.getAppleReview.mockImplementation(async () => setting())
+  api.setAppleReview.mockImplementation(async (next: boolean) => { strict = next; return setting() })
+  api.getAppleGiftRecords.mockResolvedValue({ data: { data: [{ ...record, verified: false }] } })
+  api.getAppleBindings.mockResolvedValue({ data: { data: [binding] } })
+  api.getProducts.mockResolvedValue({ data: { data: [] } })
+  api.stockAppleGift.mockClear()
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+  const app = createApp(Records).use(i18n)
+  app.mount(root)
+  try {
+    await vi.waitFor(() => expect(root.textContent).toContain('待人工核验'))
+    const button = (name: string) => [...document.querySelectorAll('button')].find(el => el.textContent?.trim() === name)!
+    button('自动入库配置').click()
+    const toggle = () => document.querySelector<HTMLButtonElement>('[role="switch"]')!
+    await vi.waitFor(() => expect(toggle()?.getAttribute('aria-checked')).toBe('true'))
+    toggle().click()
+    await nextTick()
+    expect(api.setAppleReview).not.toHaveBeenCalled()
+    expect(confirm.mock.calls[0]?.[0]).toContain('可售库存')
+    toggle().click()
+    await vi.waitFor(() => expect(toggle().getAttribute('aria-checked')).toBe('false'))
+    expect(api.setAppleReview).toHaveBeenCalledWith(false)
+    expect(root.textContent).toContain('待补入库')
+    expect(root.textContent).toContain('严格审核已关闭')
+    toggle().click()
+    await vi.waitFor(() => expect(root.textContent).toContain('待人工核验'))
+    expect(api.setAppleReview).toHaveBeenLastCalledWith(true)
+    expect(api.stockAppleGift).not.toHaveBeenCalled()
+  } finally {
+    app.unmount()
+    root.remove()
+    confirm.mockRestore()
   }
 })

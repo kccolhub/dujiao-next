@@ -195,3 +195,32 @@ func (h *Handler) Detail(c *gin.Context) {
 	}
 	response.Success(c, d)
 }
+
+func (h *Handler) Review(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	strict, err := h.service.StrictReview(c.Request.Context())
+	if err != nil {
+		ginutil.RespondError(c, response.CodeInternal, "error.internal_error", nil)
+		return
+	}
+	response.Success(c, gin.H{"strict_review": strict})
+}
+
+func (h *Handler) SetReview(c *gin.Context) {
+	admin, ok := ginutil.GetAdminID(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		Strict *bool `json:"strict_review"`
+	}
+	if c.ShouldBindJSON(&req) != nil || req.Strict == nil {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
+		return
+	}
+	if err := h.service.SetStrictReview(c.Request.Context(), *req.Strict, admin); err != nil {
+		ginutil.RespondError(c, response.CodeInternal, "error.internal_error", nil)
+		return
+	}
+	response.Success(c, gin.H{"strict_review": *req.Strict})
+}

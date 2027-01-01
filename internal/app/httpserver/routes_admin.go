@@ -183,6 +183,8 @@ func registerAdminRoutes(
 	appleCards := applehttp.New(c.AppleGiftCards, "")
 	authorized.GET("/apple-gift-card-records", appleCards.List)
 	authorized.GET("/apple-gift-card-records/:id", appleCards.Detail)
+	authorized.GET("/apple-gift-card-review", appleCards.Review)
+	authorized.PUT("/apple-gift-card-review", appleCards.SetReview)
 	authorized.GET("/apple-gift-card-bindings", appleCards.Bindings)
 	authorized.PUT("/apple-gift-card-bindings", appleCards.Save)
 	authorized.DELETE("/apple-gift-card-bindings/:amount/:sku", appleCards.Unbind)

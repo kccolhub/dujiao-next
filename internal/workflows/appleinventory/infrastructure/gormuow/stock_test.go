@@ -27,7 +27,7 @@ func TestAppleInventory(t *testing.T) {
 	conn, _ := db.DB()
 	conn.SetMaxOpenConns(1)
 	defer conn.Close()
-	require.NoError(t, db.AutoMigrate(&product.Product{}, &product.ProductSKU{}, &apple.Binding{}, &apple.Record{}, &card.Batch{}, &card.Secret{}))
+	require.NoError(t, db.AutoMigrate(&product.Product{}, &product.ProductSKU{}, &apple.Binding{}, &apple.ReviewPolicy{}, &apple.Record{}, &card.Batch{}, &card.Secret{}))
 	p := product.Product{CategoryID: 1, Slug: "smoke", TitleJSON: jsonmap.JSON{"zh-CN": "Apple US"}, FulfillmentType: constants.FulfillmentTypeAuto, IsActive: true}
 	require.NoError(t, db.Create(&p).Error)
 	sku := product.ProductSKU{ProductID: p.ID, SKUCode: "TEST25", IsActive: true, SpecValuesJSON: jsonmap.JSON{"zh-CN": "25 USD"}}
@@ -122,11 +122,47 @@ func TestAppleInventory(t *testing.T) {
 	var count int64
 	require.NoError(t, db.Model(&card.Secret{}).Where("status=?", "available").Count(&count).Error)
 	require.EqualValues(t, 4, count)
+	strict, err := app.StrictReview(ctx)
+	require.NoError(t, err)
+	require.True(t, strict)
+	require.ErrorIs(t, app.SetStrictReview(ctx, false, 0), appleapp.ErrInvalid)
+	forward := func(id, pin string) {
+		event := appleapp.Event{Status: "found"}
+		event.Mail.From = "forwarder@example.test"
+		event.Mail.To = "demo@example.test"
+		event.Mail.MessageID = id + "@example.test"
+		event.Card.Kind = "received"
+		event.Card.Currency = "USD"
+		event.Card.Amount = "25.00"
+		event.Card.Recipient = event.Mail.To
+		event.Card.PIN = pin
+		_, err := app.Record(ctx, event)
+		require.NoError(t, err)
+	}
+	forward("test-20", "XTEST00000000020")
+	require.Zero(t, load(20).StockID)
+	require.NoError(t, app.SetStrictReview(ctx, false, 1))
+	strict, err = New(db).StrictReview(ctx)
+	require.NoError(t, err)
+	require.False(t, strict)
+	forward("test-20", "XTEST00000000020")
+	require.Zero(t, load(20).StockID)
+	forward("test-21", "XTEST00000000021")
+	require.Equal(t, "stocked", load(21).StockStatus)
+	require.False(t, load(21).Verified)
+	require.Zero(t, load(21).ProcessedBy)
+	forward("test-22", "XTEST00000000021")
+	require.Equal(t, "duplicate", load(22).StockStatus)
+	require.Equal(t, load(21).StockID, load(22).StockID)
+	forward("test-23", "XTEST00000000002")
+	require.Equal(t, "duplicate", load(23).StockStatus)
 	b.Enabled = false
 	_, err = app.SaveBinding(ctx, b)
 	require.NoError(t, err)
 	require.NoError(t, receive(14, "XTEST00000000006", true))
 	check(load(14).ID, sku.ID, false, "disabled")
+	forward("test-24", "XTEST00000000024")
+	require.Zero(t, load(24).StockID)
 	b.Enabled = true
 	_, err = app.SaveBinding(ctx, b)
 	require.NoError(t, err)
@@ -135,6 +171,19 @@ func TestAppleInventory(t *testing.T) {
 	require.Error(t, app.Unbind(ctx, b.Amount, sku.ID+1))
 	require.NoError(t, app.Unbind(ctx, b.Amount, sku.ID))
 	check(load(14).ID, sku.ID, false, "unbound")
+	forward("test-25", "XTEST00000000025")
+	require.Zero(t, load(25).StockID)
+	require.NoError(t, db.Model(&sku).Update("is_active", true).Error)
+	_, err = app.SaveBinding(ctx, b)
+	require.NoError(t, err)
+	require.NoError(t, app.SetStrictReview(ctx, true, 2))
+	strict, err = app.StrictReview(ctx)
+	require.NoError(t, err)
+	require.True(t, strict)
+	forward("test-26", "XTEST00000000026")
+	require.Zero(t, load(26).StockID)
+	check(load(26).ID, sku.ID, false, "review")
+	require.NoError(t, app.Unbind(ctx, b.Amount, sku.ID))
 	require.NoError(t, receive(15, "XTEST00000000007", true))
 	require.Zero(t, load(15).StockID)
 	require.Equal(t, sku.ID, load(1).SKUID)
@@ -144,5 +193,5 @@ func TestAppleInventory(t *testing.T) {
 	_, err = app.SaveBinding(ctx, b)
 	require.NoError(t, err)
 	require.NoError(t, db.Model(&card.Secret{}).Where("status=?", "available").Count(&count).Error)
-	require.EqualValues(t, 4, count)
+	require.EqualValues(t, 5, count)
 }

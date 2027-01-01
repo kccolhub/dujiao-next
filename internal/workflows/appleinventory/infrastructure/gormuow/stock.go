@@ -97,6 +97,28 @@ func (s *Inventory) Unbind(ctx context.Context, amount string, sku uint) error {
 	return nil
 }
 
+// Automatic and manual stocking both read the policy from the same database.
+// Only an explicit opt-in can bypass review. Never infer verification from it.
+func strictReview(db *gorm.DB) (bool, error) {
+	var policy apple.ReviewPolicy
+	if err := db.Where("id = ?", 1).Limit(1).Find(&policy).Error; err != nil {
+		return true, err
+	}
+	return !policy.AllowUnverified, nil
+}
+
+func (s *Inventory) StrictReview(ctx context.Context) (bool, error) {
+	return strictReview(s.db.WithContext(ctx))
+}
+
+func (s *Inventory) SetStrictReview(ctx context.Context, strict bool, admin uint) error {
+	policy := apple.ReviewPolicy{ID: 1, AllowUnverified: !strict, UpdatedBy: admin}
+	return s.db.WithContext(ctx).Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "id"}},
+		DoUpdates: clause.AssignmentColumns([]string{"allow_unverified", "updated_by", "updated_at"}),
+	}).Create(&policy).Error
+}
+
 // A locked record and mapping protect against duplicate clicks and stale
 // targets. The unique PIN index arbitrates races with manual/CSV imports.
 func (s *Inventory) Stock(ctx context.Context, id, expectedSKU, adminID uint, approve bool, decrypt func(string) (string, error)) (string, error) {
@@ -128,8 +150,14 @@ func (s *Inventory) Stock(ctx context.Context, id, expectedSKU, adminID uint, ap
 			return nil
 		}
 		if !r.Verified && !(adminID > 0 && approve) {
-			status = "review"
-			return nil
+			strict, err := strictReview(tx.Clauses(clause.Locking{Strength: "SHARE"}))
+			if err != nil {
+				return err
+			}
+			if strict {
+				status = "review"
+				return nil
+			}
 		}
 		if err = target(tx, &b, true); err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {

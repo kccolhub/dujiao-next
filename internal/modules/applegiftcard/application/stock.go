@@ -42,3 +42,16 @@ func (s *Service) stock(ctx context.Context, id, sku, admin uint, approve bool) 
 		return pin, nil
 	})
 }
+
+func (s *Service) StrictReview(ctx context.Context) (bool, error) {
+	if s.inventory == nil {
+		return true, ErrInvalid
+	}
+	return s.inventory.StrictReview(ctx)
+}
+func (s *Service) SetStrictReview(ctx context.Context, strict bool, admin uint) error {
+	if s.inventory == nil || admin == 0 {
+		return ErrInvalid
+	}
+	return s.inventory.SetStrictReview(ctx, strict, admin)
+}

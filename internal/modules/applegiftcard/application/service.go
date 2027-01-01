@@ -147,7 +147,7 @@ func (s *Service) Record(ctx context.Context, event Event) (bool, error) {
 	r.EventKey = hex.EncodeToString(mac.Sum(nil))
 	created, err := s.store.Insert(ctx, &r)
 	// Keep mail even if inventory is unavailable. Unfinished records remain retryable.
-	if err == nil && created && s.inventory != nil && r.Verified {
+	if err == nil && created && s.inventory != nil && r.Kind == "received" {
 		if _, stockErr := s.stock(ctx, r.ID, 0, 0, false); stockErr != nil {
 			slog.Warn("Apple card stored but inventory pending", "record_id", r.ID)
 		}

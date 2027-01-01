@@ -13,6 +13,7 @@ import { useAdminAuthStore } from '@/stores/auth'
 import { formatDate, getLocalizedText } from '@/utils/format'
 import ListPagination from '@/components/ListPagination.vue'
 import { Button } from '@/components/ui/button'
+import { Switch } from '@/components/ui/switch'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -58,6 +59,25 @@ const exactId = ref(Number(route.query.id) || 0)
 const mappings = ref<Mapping[]>([])
 const bindingDialog = ref(false)
 const pending = ref(false)
+const strictReview = ref<boolean | null>(null)
+const needsReview = (r: GiftRecord) => !r.verified && strictReview.value !== false
+const maySetReview = computed(() => auth.hasPermission('PUT:/admin/apple-gift-card-review'))
+async function changeReview(strict: boolean) {
+  if (pending.value || busy.value || !maySetReview.value || strictReview.value === null || strict === strictReview.value) return
+  if (!strict && !window.confirm(stockText('strictConfirm'))) return
+  pending.value = true
+  try {
+    const { data } = await adminAPI.setAppleReview(strict)
+    if (data.data?.strict_review !== strict) throw new Error('Missing review setting')
+    strictReview.value = strict
+    notifySuccess(stockText('reviewSaved'))
+  } catch {
+    notifyError(stockText('reviewSaveError'))
+  } finally {
+    await load(paging.value.page)
+    pending.value = false
+  }
+}
 const amount = ref('')
 const productQuery = ref('')
 const productId = ref(0)
@@ -77,7 +97,7 @@ const state = (r: GiftRecord) => {
   if (!b) return 'unbound'
   if (!b.enabled) return 'disabled'
   if (!b.valid) return 'invalid'
-  return r.verified ? 'pending' : 'review'
+  return needsReview(r) ? 'review' : 'pending'
 }
 const target = (r: GiftRecord) => {
   if (r.kind === 'sent') return ''
@@ -133,10 +153,10 @@ async function unbind(b: Mapping) {
 async function restock(r: GiftRecord) {
   const b = mapping(r)
   if (!b?.enabled || !b.valid || pending.value) return
-  if (!window.confirm(t('admin.appleStock.' + (r.verified ? 'confirm' : 'approve'), { amount: r.amount, pin: r.pin_masked, target: target(r) }))) return
+  if (!window.confirm(t('admin.appleStock.' + (needsReview(r) ? 'approve' : 'confirm'), { amount: r.amount, pin: r.pin_masked, target: target(r) }))) return
   pending.value = true
   try {
-    const res = await adminAPI.stockAppleGift(r.id, b.sku_id, !r.verified)
+    const res = await adminAPI.stockAppleGift(r.id, b.sku_id, needsReview(r))
     const status = res.data.data.status
     if (status === 'stocked' || status === 'duplicate') notifySuccess(stockText(status))
     else notifyError(stockText(status))
@@ -183,18 +203,23 @@ async function load(page = 1) {
   busy.value = true
   failed.value = false
   try {
-    const [{ data }, bindings] = await Promise.all([adminAPI.getAppleGiftRecords({
+    const [{ data }, bindings, review] = await Promise.all([adminAPI.getAppleGiftRecords({
       id: exactId.value || undefined,
       page, page_size: paging.value.page_size,
       kind: kind.value === 'all' ? undefined : kind.value,
       q: search.value.trim() || undefined,
-    }), adminAPI.getAppleBindings()])
+    }), adminAPI.getAppleBindings(),
+      auth.hasPermission('GET:/admin/apple-gift-card-review') ? adminAPI.getAppleReview().catch(() => null) : null,
+    ])
     if (current !== sequence) return
+    const strict = review?.data?.data?.strict_review
+    strictReview.value = typeof strict === 'boolean' ? strict : null
     mappings.value = (bindings.data.data || []).sort((a: Mapping, b: Mapping) => Number(a.amount) - Number(b.amount))
     rows.value = data.data || []
     paging.value = data.pagination || paging.value
   } catch {
     if (current !== sequence) return
+    strictReview.value = null
     failed.value = true
     rows.value = []
   } finally {
@@ -238,6 +263,7 @@ const details = computed(() => {
       </Button>
       </div>
     </div>
+    <p v-if="strictReview === false" role="status" class="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm text-amber-800 dark:text-amber-300">{{ stockText('strictOff') }}</p>
     <Button v-if="exactId" variant="outline" @click="exactId = 0; load()">#{{ exactId }} · {{ label('all') }}</Button>
     <div class="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
       <div class="flex flex-wrap items-center justify-between gap-3 p-4">
@@ -275,7 +301,7 @@ const details = computed(() => {
               <span class="rounded-md px-2 py-1" :class="r.stock_id ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-muted'">{{ stockText(state(r)) }}</span>
               <div v-if="r.kind === 'received'" class="mt-2">
                 <RouterLink v-if="r.stock_id" class="text-primary hover:underline" :to="{ path: '/card-secrets', query: { id: r.stock_id, product_id: r.product_id, sku_id: r.sku_id } }">{{ label('stockId') }} #{{ r.stock_id }} ↗</RouterLink>
-                <button v-else-if="['pending','review'].includes(state(r)) && auth.hasPermission('POST:/admin/apple-gift-card-records/:id/stock')" class="font-medium text-primary hover:underline" :disabled="pending" @click="restock(r)">{{ stockText(r.verified ? 'restock' : 'reviewAction') }}</button>
+                <button v-else-if="['pending','review'].includes(state(r)) && auth.hasPermission('POST:/admin/apple-gift-card-records/:id/stock')" class="font-medium text-primary hover:underline" :disabled="pending" @click="restock(r)">{{ stockText(needsReview(r) ? 'reviewAction' : 'restock') }}</button>
                 <button v-else-if="auth.hasPermission('PUT:/admin/apple-gift-card-bindings')" class="text-primary hover:underline" @click="configure(r.amount)">{{ stockText('bind') }}</button>
               </div>
             </TableCell>
@@ -301,6 +327,16 @@ const details = computed(() => {
           <DialogTitle>{{ stockText('configure') }}</DialogTitle>
           <DialogDescription>{{ stockText('hint') }}</DialogDescription>
         </DialogHeader>
+        <div v-if="maySetReview" class="flex items-center gap-4 rounded-lg border p-4">
+          <div class="flex-1 space-y-1">
+            <label for="apple-strict-review" class="text-sm font-medium">{{ stockText('strict') }}</label>
+            <p id="apple-review-hint" class="text-xs leading-5" :class="strictReview === false ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground'">
+              {{ stockText(strictReview === null ? 'reviewLoadError' : strictReview ? 'strictOn' : 'strictOff') }}
+            </p>
+          </div>
+          <Switch id="apple-strict-review" :aria-label="stockText('strict')" aria-describedby="apple-review-hint"
+            :model-value="strictReview !== false" :disabled="pending || busy || strictReview === null" @update:model-value="changeReview" />
+        </div>
         <div class="space-y-3 rounded-lg border p-4">
           <div class="flex flex-wrap items-end gap-2">
             <label class="w-32 text-xs">{{ label('amount') }} (USD)<Input v-model="amount" inputmode="decimal" placeholder="25.00" class="mt-1" /></label>

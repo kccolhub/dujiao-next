@@ -52,3 +52,13 @@ type Filter struct {
 	Kind, Search   string
 	Page, PageSize int
 }
+
+// ReviewPolicy applies to Apple US inventory only. A missing policy means strict review.
+type ReviewPolicy struct {
+	ID              uint      `gorm:"primaryKey;autoIncrement:false" json:"-"`
+	AllowUnverified bool      `gorm:"not null;default:false" json:"-"`
+	UpdatedBy       uint      `json:"updated_by"`
+	UpdatedAt       time.Time `json:"updated_at"`
+}
+
+func (ReviewPolicy) TableName() string { return "apple_gift_card_review_policy" }
