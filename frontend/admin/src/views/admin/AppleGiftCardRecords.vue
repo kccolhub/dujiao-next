@@ -169,15 +169,20 @@ async function restock(r: GiftRecord) {
 
 const label = (key: string) => t('admin.appleGiftRecords.' + key)
 const rows = ref<GiftRecord[]>([])
-const partyFields = ['sender', 'recipient'] as const
-const partyValue = (r: GiftRecord, field: typeof partyFields[number]) =>
-  field === 'sender' ? r.sender || r.sender_name || '' : r.quoted_recipient || r.recipient
+const partyFields = ['sender', 'recipient', 'forwardTarget'] as const
+function partyValue(r: GiftRecord, field: typeof partyFields[number]) {
+  if (field === 'sender') return r.sender || r.sender_name || ''
+  if (field === 'recipient') {
+    // For an unverified receipt the outer To alone cannot identify the original recipient.
+    return r.quoted_recipient || (r.kind === 'sent' || r.verified ? r.recipient : '')
+  }
+  if (r.kind !== 'received' || r.verified) return ''
+  return r.mail_to || r.recipient
+}
 function partyHint(r: GiftRecord, field: string) {
   if (field === 'sender' && !r.sender && r.sender_name) return label('nonEmail')
-  if (field === 'recipient' && r.kind === 'received') {
-    if (r.quoted_recipient) return label('quoted')
-    if (!r.verified && r.recipient) return label('mailToOnly')
-  }
+  if (field === 'recipient' && r.quoted_recipient) return label('quoted')
+  if (field === 'forwardTarget' && !r.quoted_recipient && partyValue(r, field)) return label('mailToOnly')
   return ''
 }
 const active = ref<GiftRecord | null>(null)
@@ -294,7 +299,7 @@ const details = computed(() => {
       <Table class="min-w-[960px]" :aria-busy="busy">
         <TableHeader class="border-y bg-muted/40">
           <TableRow>
-            <TableHead v-for="field in ['date','type','sender','recipient','amount','qty','order','pin','stock','target','details']"
+            <TableHead v-for="field in ['date','type',...partyFields,'amount','qty','order','pin','stock','target','details']"
               :key="field" class="whitespace-nowrap px-4 text-xs">{{ label(field) }}</TableHead>
           </TableRow>
         </TableHeader>
@@ -306,7 +311,9 @@ const details = computed(() => {
                 :class="r.kind === 'received' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-blue-500/10 text-blue-700 dark:text-blue-400'">{{ label(r.kind) }}</span>
             </TableCell>
             <TableCell v-for="field in partyFields" :key="field" class="px-4">
-              <div class="max-w-52 truncate" :title="partyValue(r, field)">{{ partyValue(r, field) || '—' }}</div>
+              <div class="w-max max-w-56 whitespace-normal leading-5 [overflow-wrap:anywhere]">
+                <template v-for="(part, i) in (partyValue(r, field) || '—').split(/(?=@)/)" :key="i"><wbr v-if="i">{{ part }}</template>
+              </div>
               <span v-if="partyHint(r, field)" class="mt-1 inline-block whitespace-nowrap rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">{{ partyHint(r, field) }}</span>
             </TableCell>
             <TableCell class="whitespace-nowrap px-4 font-medium tabular-nums">{{ r.currency }} {{ r.amount }}</TableCell>

@@ -57,7 +57,8 @@ it('loads the original PIN only on opening the record and isolates HTML', async 
   api.getAppleGiftRecords.mockResolvedValue({ data: { data: [
     { ...record, verified: false, sender_name: 'Nodus Test', quoted_recipient: 'original@example.test', mail_to: 'hook@example.test', recipient: 'hook@example.test' },
     { ...record, id: 9, sender: 'gift@example.test', recipient: 'hook@example.test', verified: false },
-    { ...record, id: 10 },
+    { ...record, id: 10, recipient: 'direct@example.test', mail_to: 'direct@example.test' },
+    { ...record, id: 11, kind: 'sent', verified: false, recipient: 'friend@example.test', mail_to: 'buyer@example.test' },
   ] } })
   api.getAppleBindings.mockResolvedValue({ data: { data: [] } })
   const pin = 'XTEST00000000001'
@@ -71,7 +72,15 @@ it('loads the original PIN only on opening the record and isolates HTML', async 
     const rows = root.querySelectorAll('tbody tr')
     expect(rows[0]?.textContent).toContain('Nodus Test非邮箱')
     expect(rows[0]?.textContent).toContain('original@example.test来自转发正文')
-    expect(rows[0]?.textContent).not.toContain('hook@example.test')
+    const columns = Array.from(root.querySelectorAll('thead th'), th => th.textContent)
+    const addresses = (index: number) => ['原始收卡人', '转发目标'].map(name =>
+      rows[index]?.querySelectorAll('td')[columns.indexOf(name)]?.textContent?.trim())
+    expect(addresses(0)).toEqual(['original@example.test来自转发正文', 'hook@example.test'])
+    expect(addresses(1)).toEqual(['—', 'hook@example.test仅邮件收件人'])
+    expect(addresses(2)).toEqual(['direct@example.test', '—'])
+    expect(addresses(3)).toEqual(['friend@example.test', '—'])
+    expect(rows[0]?.querySelectorAll('wbr')).toHaveLength(2)
+    expect(rows[1]?.querySelectorAll('wbr')).toHaveLength(2)
     expect(rows[1]?.textContent).toContain('gift@example.test')
     expect(rows[1]?.textContent).toContain('仅邮件收件人')
     expect(rows[1]?.textContent).not.toContain('非邮箱')
