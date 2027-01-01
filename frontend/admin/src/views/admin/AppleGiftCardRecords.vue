@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDebounceFn } from '@vueuse/core'
 import { Inbox, RefreshCw, Search } from 'lucide-vue-next'
+import { buildMailPreview } from '@/utils/appleMailPreview'
 import { adminAPI } from '@/api/admin'
 import { RouterLink, useRoute } from 'vue-router'
 import type { AdminProduct } from '@/api/types'
@@ -147,6 +148,30 @@ async function restock(r: GiftRecord) {
 const label = (key: string) => t('admin.appleGiftRecords.' + key)
 const rows = ref<GiftRecord[]>([])
 const active = ref<GiftRecord | null>(null)
+interface MailDetail {
+  pin?: string
+  preview?: { subject: string; text: string; html?: string; truncated: boolean }
+}
+const canRead = computed(() => auth.hasPermission('GET:/admin/apple-gift-card-records/:id'))
+const mail = ref<MailDetail | null>(null)
+const mailError = ref(false)
+const showImages = ref(false)
+const plainText = ref(false)
+const rendered = computed(() => mail.value?.preview?.html ? buildMailPreview(mail.value.preview.html, showImages.value) : null)
+let mailRequest = 0
+async function openMail(r: GiftRecord | null) {
+  const request = ++mailRequest
+  mail.value = null
+  mailError.value = showImages.value = plainText.value = false
+  active.value = r
+  if (!r || !canRead.value) return
+  try {
+    const { data } = await adminAPI.getAppleGiftDetail(r.id)
+    if (request === mailRequest) mail.value = data.data
+  } catch {
+    if (request === mailRequest) mailError.value = true
+  }
+}
 const kind = ref('all')
 const search = ref('')
 const busy = ref(true)
@@ -190,7 +215,7 @@ const details = computed(() => {
     ['amount', r.currency + ' ' + r.amount],
   ]
   if (r.kind === 'received') {
-    fields.push(['pin', r.pin_masked], ['verification', stockText(r.verified ? 'verified' : 'unverified')],
+    fields.push(['pin', mail.value?.pin || r.pin_masked], ['verification', stockText(r.verified ? 'verified' : 'unverified')],
       ['stock', stockText(state(r))], ['target', target(r)], ['stockId', r.stock_id ? '#' + r.stock_id : ''],
       ['stockTime', r.processed_at ? formatDate(r.processed_at) : ''])
   }
@@ -255,7 +280,7 @@ const details = computed(() => {
               </div>
             </TableCell>
             <TableCell class="min-w-48 px-4 text-xs">{{ target(r) || '—' }}</TableCell>
-            <TableCell><Button variant="link" size="sm" @click="active = r">{{ label('details') }}</Button></TableCell>
+            <TableCell><Button variant="link" size="sm" @click="openMail(r)">{{ label('details') }}</Button></TableCell>
           </TableRow>
         </TableBody>
       </Table>
@@ -303,18 +328,36 @@ const details = computed(() => {
         </div>
       </DialogContent>
     </Dialog>
-    <Dialog :open="!!active" @update:open="open => { if (!open) active = null }">
-      <DialogContent class="max-h-[90vh] overflow-auto">
+    <Dialog :open="!!active" @update:open="open => { if (!open) openMail(null) }">
+      <DialogContent class="max-h-[90vh] overflow-auto" :class="canRead ? 'sm:max-w-5xl' : ''">
         <DialogHeader>
           <DialogTitle>{{ label('details') }}</DialogTitle>
-          <DialogDescription>{{ active && label(active.kind) }}</DialogDescription>
+          <DialogDescription class="break-words pr-5">{{ mail?.preview?.subject || (active && label(active.kind)) }}</DialogDescription>
         </DialogHeader>
-        <dl class="divide-y">
-          <div v-for="[key, value] in details" :key="key" class="grid grid-cols-[7rem_1fr] gap-3 py-2.5 text-sm">
-            <dt class="text-muted-foreground">{{ label(key) }}</dt>
-            <dd class="break-all" :class="{ 'font-mono text-xs': key === 'messageId' || key === 'pin' }">{{ value || label('unknown') }}</dd>
-          </div>
-        </dl>
+        <div class="grid min-w-0 gap-5" :class="canRead ? 'lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : ''">
+          <dl class="min-w-0 divide-y">
+            <div v-for="[key, value] in details" :key="key" class="grid grid-cols-[7rem_1fr] gap-3 py-2.5 text-sm">
+              <dt class="text-muted-foreground">{{ label(key) }}</dt>
+              <dd class="break-all" :class="{ 'font-mono text-xs': key === 'messageId', 'font-mono font-semibold select-all': key === 'pin' }">{{ value || label('unknown') }}</dd>
+            </div>
+          </dl>
+          <section v-if="canRead" class="min-w-0 space-y-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="mr-auto text-sm font-semibold">{{ label('body') }}</h3>
+              <Button v-if="rendered" size="sm" variant="outline" @click="plainText = !plainText">{{ label(plainText ? 'formatted' : 'plainText') }}</Button>
+              <Button v-if="rendered?.remote && !plainText" size="sm" variant="outline" @click="showImages = !showImages">{{ label(showImages ? 'hideImages' : 'images') }}</Button>
+            </div>
+            <div v-if="mailError" class="text-sm text-destructive">{{ label('error') }} <Button variant="link" @click="openMail(active)">{{ label('refresh') }}</Button></div>
+            <p v-else-if="!mail" role="status" class="text-sm text-muted-foreground">{{ label('loadingMail') }}</p>
+            <p v-else-if="!mail.preview" class="rounded-lg border border-dashed p-5 text-sm text-muted-foreground">{{ label('missingBody') }}</p>
+            <template v-else>
+              <p v-if="rendered?.remote && !plainText && !showImages" class="text-xs text-muted-foreground">{{ label('imageWarning') }}</p>
+              <p v-if="mail.preview.truncated" class="text-xs text-muted-foreground">{{ label('truncated') }}</p>
+              <iframe v-if="rendered && !plainText" :title="label('body')" sandbox="" referrerpolicy="no-referrer" :srcdoc="rendered.html" class="h-[60vh] w-full rounded-lg border bg-white" />
+              <pre v-else class="max-h-[60vh] overflow-auto whitespace-pre-wrap break-words rounded-lg border bg-muted/30 p-4 font-sans text-sm leading-relaxed">{{ mail.preview.text }}</pre>
+            </template>
+          </section>
+        </div>
       </DialogContent>
     </Dialog>
   </div>

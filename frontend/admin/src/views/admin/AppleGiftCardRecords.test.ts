@@ -4,7 +4,7 @@ import i18n from '@/i18n'
 import Records from './AppleGiftCardRecords.vue'
 
 const api = vi.hoisted(() => ({
-  getAppleGiftRecords: vi.fn(), getAppleBindings: vi.fn(), stockAppleGift: vi.fn(),
+  getAppleGiftDetail: vi.fn(), getAppleGiftRecords: vi.fn(), getAppleBindings: vi.fn(), stockAppleGift: vi.fn(),
   getProducts: vi.fn(), saveAppleBinding: vi.fn(),
 }))
 vi.mock('@/api/admin', () => ({ adminAPI: api }))
@@ -48,4 +48,36 @@ describe('Apple inventory', () => {
       confirm.mockRestore()
     }
   })
+})
+
+it('loads the original PIN only on opening the record and isolates HTML', async () => {
+  const root = document.createElement('div')
+  document.body.appendChild(root)
+  api.getAppleGiftRecords.mockResolvedValue({ data: { data: [record] } })
+  api.getAppleBindings.mockResolvedValue({ data: { data: [] } })
+  const pin = 'XTEST00000000001'
+  api.getAppleGiftDetail.mockResolvedValue({ data: { data: {
+    pin, preview: { subject: 'Mock gift', html: '<b>HTML preview</b>', text: 'Plain preview' },
+  } } })
+  const app = createApp(Records).use(i18n)
+  app.mount(root)
+  try {
+    await vi.waitFor(() => expect(root.textContent).toContain('待绑定'))
+    expect(api.getAppleGiftDetail).not.toHaveBeenCalled()
+    expect(root.textContent).not.toContain(pin)
+    const click = (name: string) => [...document.querySelectorAll('button')].find(el => el.textContent?.trim() === name)!.click()
+    click('邮件详情')
+    await vi.waitFor(() => expect(document.body.textContent).toContain(pin))
+    expect(api.getAppleGiftDetail).toHaveBeenCalledWith(8)
+    const frame = document.querySelector('iframe')!
+    expect(frame.getAttribute('sandbox')).toBe('')
+    expect(frame.getAttribute('srcdoc')).toContain('HTML preview')
+    click('纯文本')
+    await nextTick()
+    expect(document.querySelector('pre')?.textContent).toBe('Plain preview')
+    expect(document.querySelector('iframe')).toBeNull()
+  } finally {
+    app.unmount()
+    root.remove()
+  }
 })

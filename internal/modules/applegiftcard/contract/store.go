@@ -13,6 +13,7 @@ type Inventory interface {
 }
 
 type Store interface {
+	FindDetail(context.Context, uint) (*domain.Record, error)
 	Insert(context.Context, *domain.Record) (bool, error)
 	List(context.Context, domain.Filter) ([]domain.Record, int64, error)
 }

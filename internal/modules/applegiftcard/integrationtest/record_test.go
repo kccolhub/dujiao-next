@@ -37,6 +37,7 @@ func setup(t *testing.T, keyURL string) (*gorm.DB, *gin.Engine) {
 	router := gin.New()
 	router.POST("/api/v1/integrations/apple-gift-card-us", handler.Ingest)
 	router.GET("/admin/apple-gift-card-records", handler.List)
+	router.GET("/admin/apple-gift-card-records/:id", handler.Detail)
 	return db, router
 }
 
@@ -124,4 +125,48 @@ func TestForwardedMailRecordsRetainSenderWithoutGrantingStockApproval(t *testing
 		require.False(t, rec.Verified)
 		require.Zero(t, rec.StockID)
 	}
+}
+
+func TestDetailKeepsPreviewAndFullPINOutOfList(t *testing.T) {
+	db, router := setup(t, "")
+	svc := application.New(gormstore.New(db), "test-only")
+	e := application.Event{Status: "found"}
+	e.Mail.From = "forwarder@example.test"
+	e.Card.Kind, e.Card.Amount, e.Card.Currency, e.Card.PIN = "received", "25.00", "USD", "XTEST00000000001"
+	created, err := svc.Record(t.Context(), e)
+	require.NoError(t, err)
+	require.True(t, created)
+	e.Preview = &application.Preview{Subject: "Fwd: sample", HTML: "<b>sample preview</b>", Text: "test-only body\n" + e.Card.PIN}
+	created, err = svc.Record(t.Context(), e)
+	require.NoError(t, err)
+	require.False(t, created)
+	e.Mail.MessageID = "new@example.test"
+	created, err = svc.Record(t.Context(), e)
+	require.NoError(t, err)
+	require.True(t, created)
+	var r domain.Record
+	require.NoError(t, db.Where("message_id = ?", e.Mail.MessageID).First(&r).Error)
+	require.NotEmpty(t, r.PreviewEncrypted)
+	require.NotContains(t, r.PreviewEncrypted, "test-only body")
+	get := func(suffix string) string {
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest("GET", "/admin/apple-gift-card-records"+suffix, nil))
+		require.Contains(t, w.Header().Get("Cache-Control"), "no-store")
+		return w.Body.String()
+	}
+	list := get("")
+	for _, secret := range []string{"test-only body", e.Card.PIN, r.PreviewEncrypted} {
+		require.NotContains(t, list, secret)
+	}
+	old := get("/1")
+	require.Contains(t, old, e.Card.PIN)
+	require.NotContains(t, old, "preview")
+	detail := get("/" + strconv.Itoa(int(r.ID)))
+	require.Contains(t, detail, e.Card.PIN)
+	require.Contains(t, detail, "test-only body")
+	require.Contains(t, detail, "Fwd: sample")
+	require.Contains(t, detail, "sample preview")
+	require.NotContains(t, list, "sample preview")
+	require.NotContains(t, get("/0"), e.Card.PIN)
+	require.NotContains(t, get("/999"), e.Card.PIN)
 }

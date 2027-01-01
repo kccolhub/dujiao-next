@@ -612,6 +612,7 @@ export const adminAPI = {
     api.put('/admin/apple-gift-card-bindings', data),
   stockAppleGift: (id: number, sku_id: number, approve: boolean) =>
     api.post(`/admin/apple-gift-card-records/${id}/stock`, { sku_id, approve }),
+  getAppleGiftDetail: (id: number) => api.get(`/admin/apple-gift-card-records/${id}`),
   getAppleGiftRecords: (params: { id?: number; page: number; page_size: number; kind?: string; q?: string }) =>
     api.get('/admin/apple-gift-card-records', { params }),
   updateCardSecret: (id: number, data: Partial<AdminCardSecret>) => api.put(`/admin/card-secrets/${id}`, data),

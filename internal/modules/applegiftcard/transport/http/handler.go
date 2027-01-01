@@ -67,7 +67,8 @@ func (h *Handler) Ingest(c *gin.Context) {
 		c.Status(http.StatusUnauthorized)
 		return
 	}
-	raw, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, 16384))
+	// Bound the signed JSON even when the bounded mail preview is escaped.
+	raw, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, 2<<20))
 	if err != nil {
 		c.Status(http.StatusRequestEntityTooLarge)
 		return
@@ -174,4 +175,23 @@ func (h *Handler) Stock(c *gin.Context) {
 		return
 	}
 	response.Success(c, gin.H{"status": status})
+}
+
+func (h *Handler) Detail(c *gin.Context) {
+	c.Header("Cache-Control", "private, no-store")
+	id, err := ginutil.ParseParamUint(c, "id")
+	if err != nil || id == 0 {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
+		return
+	}
+	d, err := h.service.Detail(c.Request.Context(), id)
+	if err != nil {
+		ginutil.RespondError(c, response.CodeInternal, "error.internal_error", nil)
+		return
+	}
+	if d == nil {
+		ginutil.RespondError(c, response.CodeNotFound, "error.apple_gift_record_not_found", nil)
+		return
+	}
+	response.Success(c, d)
 }

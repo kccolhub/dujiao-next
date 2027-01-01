@@ -32,9 +32,22 @@ func New(store contract.Store, secret string) *Service {
 	return s
 }
 
+type Preview struct {
+	Subject   string `json:"subject"`
+	Text      string `json:"text"`
+	HTML      string `json:"html,omitempty"`
+	Truncated bool   `json:"truncated"`
+}
+
+type Detail struct {
+	PIN     string   `json:"pin,omitempty"`
+	Preview *Preview `json:"preview,omitempty"`
+}
+
 type Event struct {
-	Verified bool   `json:"apple_dkim_verified,omitempty"`
-	Status   string `json:"status"`
+	Preview  *Preview `json:"preview,omitempty"`
+	Verified bool     `json:"apple_dkim_verified,omitempty"`
+	Status   string   `json:"status"`
 	Mail     struct {
 		From      string     `json:"from"`
 		To        string     `json:"to"`
@@ -104,6 +117,21 @@ func (s *Service) Record(ctx context.Context, event Event) (bool, error) {
 	default:
 		return false, ErrInvalid
 	}
+	if preview := event.Preview; preview != nil {
+		if len(preview.Subject) > 2048 || len(preview.Text) > 64*1024 || len(preview.HTML) > 192*1024 {
+			return false, ErrInvalid
+		}
+		payload, err := json.Marshal(preview)
+		if err != nil {
+			return false, err
+		}
+		r.PreviewEncrypted, err = crypto.Encrypt(s.key, string(payload))
+		if err != nil {
+			return false, err
+		}
+		// Preview formatting is not part of the message identity.
+		event.Preview = nil
+	}
 	// Keep the original Message-ID case. For missing IDs, compare the complete
 	// normalized event, including the original date, without storing raw JSON.
 	mac := hmac.New(sha256.New, s.key)
@@ -129,4 +157,30 @@ func (s *Service) Record(ctx context.Context, event Event) (bool, error) {
 
 func (s *Service) List(ctx context.Context, f domain.Filter) ([]domain.Record, int64, error) {
 	return s.store.List(ctx, f)
+}
+
+func (s *Service) Detail(ctx context.Context, id uint) (*Detail, error) {
+	r, err := s.store.FindDetail(ctx, id)
+	if err != nil || r == nil {
+		return nil, err
+	}
+	d := &Detail{}
+	if r.Kind == "received" {
+		d.PIN, err = crypto.Decrypt(s.key, r.PINEncrypted)
+		if err != nil || !pinPattern.MatchString(d.PIN) {
+			return nil, ErrInvalid
+		}
+	}
+	if r.PreviewEncrypted != "" {
+		raw, err := crypto.Decrypt(s.key, r.PreviewEncrypted)
+		if err != nil {
+			return nil, err
+		}
+		var preview Preview
+		if err = json.Unmarshal([]byte(raw), &preview); err != nil {
+			return nil, err
+		}
+		d.Preview = &preview
+	}
+	return d, nil
 }

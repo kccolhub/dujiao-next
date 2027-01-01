@@ -34,6 +34,15 @@ func (s *Store) List(ctx context.Context, f domain.Filter) ([]domain.Record, int
 		return nil, 0, err
 	}
 	rows := make([]domain.Record, 0)
-	err := db.Omit("PINEncrypted", "EventKey").Order("id DESC").Offset((f.Page - 1) * f.PageSize).Limit(f.PageSize).Find(&rows).Error
+	err := db.Omit("PreviewEncrypted", "PINEncrypted", "EventKey").Order("id DESC").Offset((f.Page - 1) * f.PageSize).Limit(f.PageSize).Find(&rows).Error
 	return rows, total, err
+}
+
+func (s *Store) FindDetail(ctx context.Context, id uint) (*domain.Record, error) {
+	var r domain.Record
+	result := s.db.WithContext(ctx).Select("id", "kind", "pin_encrypted", "preview_encrypted").Where("id = ?", id).Limit(1).Find(&r)
+	if result.Error != nil || result.RowsAffected == 0 {
+		return nil, result.Error
+	}
+	return &r, nil
 }
