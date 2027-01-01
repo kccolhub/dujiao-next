@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"net/mail"
 	"regexp"
 	"strings"
 	"time"
@@ -73,17 +74,22 @@ func (s *Service) Record(ctx context.Context, event Event) (bool, error) {
 			return false, ErrInvalid
 		}
 	}
+	// Keep the outer sender for forwarded mail. Only an authenticated
+	// Apple original can qualify for automatic inventory below.
+	if addr, err := mail.ParseAddress(m.From); err != nil || addr.Address != m.From {
+		return false, ErrInvalid
+	}
 	r := domain.Record{Kind: c.Kind, MailFrom: m.From, MailTo: m.To, MessageID: m.MessageID, SentAt: m.SentAt, Sender: c.Sender, Recipient: c.Recipient, Amount: c.Amount, Currency: c.Currency, OrderNumber: c.OrderNumber, Quantity: c.Quantity}
 	switch c.Kind {
 	case "sent":
-		if m.From != "just_for_you@email.apple.com" || c.PIN != "" || c.Recipient == "" || !orderPattern.MatchString(c.OrderNumber) || !qtyPattern.MatchString(c.Quantity) {
+		if c.PIN != "" || c.Recipient == "" || !orderPattern.MatchString(c.OrderNumber) || !qtyPattern.MatchString(c.Quantity) {
 			return false, ErrInvalid
 		}
 	case "received":
-		if m.From != "just_for_you@giftcards.apple.com" || c.OrderNumber != "" || c.Quantity != "" || !pinPattern.MatchString(c.PIN) || m.To != c.Recipient {
+		if c.OrderNumber != "" || c.Quantity != "" || !pinPattern.MatchString(c.PIN) || m.To != c.Recipient {
 			return false, ErrInvalid
 		}
-		for _, value := range []string{m.To, m.MessageID, c.Sender, c.Recipient} {
+		for _, value := range []string{m.From, m.To, m.MessageID, c.Sender, c.Recipient} {
 			if strings.Contains(strings.ToUpper(value), c.PIN) {
 				return false, ErrInvalid
 			}
@@ -92,7 +98,7 @@ func (s *Service) Record(ctx context.Context, event Event) (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		r.Verified = event.Verified && m.To != ""
+		r.Verified = event.Verified && m.To != "" && m.From == "just_for_you@giftcards.apple.com"
 		r.PINEncrypted = encrypted
 		r.PINMasked = "************" + c.PIN[12:]
 	default:

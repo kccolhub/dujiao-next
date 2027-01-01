@@ -96,3 +96,32 @@ func TestSignedRecordsAreIndependentOfInventory(t *testing.T) {
 		require.LessOrEqual(t, len(result.Data), 1)
 	}
 }
+
+func TestForwardedMailRecordsRetainSenderWithoutGrantingStockApproval(t *testing.T) {
+	db, _ := setup(t, "")
+	svc := application.New(gormstore.New(db), "forward-test")
+	e := application.Event{Status: "found", Verified: true}
+	e.Mail.From, e.Mail.To = "forwarder@example.test", "giftbox@example.test"
+	e.Card.Kind, e.Card.Currency, e.Card.Amount = "received", "USD", "25.00"
+	e.Card.PIN, e.Card.Recipient = "XTEST00000000001", e.Mail.To
+	for _, from := range []string{"", "bad", "first@example.test,other@example.test", e.Card.PIN + "@example.test"} {
+		bad := e
+		bad.Mail.From = from
+		_, err := svc.Record(t.Context(), bad)
+		require.ErrorIs(t, err, application.ErrInvalid)
+	}
+	for _, kind := range []string{"received", "sent"} {
+		e.Card.Kind, e.Mail.MessageID = kind, kind+"@example.test"
+		if kind == "sent" {
+			e.Card.PIN, e.Card.OrderNumber, e.Card.Quantity = "", "W1234567890", "1"
+		}
+		created, err := svc.Record(t.Context(), e)
+		require.NoError(t, err)
+		require.True(t, created)
+		var rec domain.Record
+		require.NoError(t, db.Where("kind = ?", kind).First(&rec).Error)
+		require.Equal(t, e.Mail.From, rec.MailFrom)
+		require.False(t, rec.Verified)
+		require.Zero(t, rec.StockID)
+	}
+}
