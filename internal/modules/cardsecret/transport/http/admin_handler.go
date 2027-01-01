@@ -25,7 +25,7 @@ type Service interface {
 	ExportCardSecrets(ids []uint, batchID uint, filter cardsecretapp.ListCardSecretInput, format string) ([]byte, string, error)
 	ExportAvailableCardSecrets(cardsecretapp.ExportAvailableCardSecretInput) (*cardsecretapp.ExportAvailableCardSecretResult, error)
 	GetStats(productID, skuID uint) (*cardsecretapp.CardSecretStats, error)
-	ListBatches(productID, skuID uint, page, pageSize int) ([]cardsecretapp.CardSecretBatchSummary, int64, error)
+	ListBatches(productID, skuID uint, page, pageSize int, sources ...string) ([]cardsecretapp.CardSecretBatchSummary, int64, error)
 }
 
 type AdminHandler struct {
@@ -57,12 +57,14 @@ type UpdateCardSecretRequest struct {
 
 // CardSecretQueryRequest 卡密查询条件
 type CardSecretQueryRequest struct {
+	ID        uint   `json:"id"`
 	ProductID uint   `json:"product_id"`
 	SKUID     uint   `json:"sku_id"`
 	BatchID   uint   `json:"batch_id"`
 	Status    string `json:"status"`
 	Secret    string `json:"secret"`
 	BatchNo   string `json:"batch_no"`
+	Source    string `json:"source"`
 }
 
 // BatchUpdateCardSecretStatusRequest 批量更新卡密状态请求
@@ -103,12 +105,12 @@ func buildCardSecretListInput(filter *CardSecretQueryRequest) cardsecretapp.List
 		return cardsecretapp.ListCardSecretInput{}
 	}
 	return cardsecretapp.ListCardSecretInput{
-		ProductID: filter.ProductID,
-		SKUID:     filter.SKUID,
-		BatchID:   filter.BatchID,
-		Status:    strings.TrimSpace(filter.Status),
-		Secret:    strings.TrimSpace(filter.Secret),
-		BatchNo:   strings.TrimSpace(filter.BatchNo),
+		ID: filter.ID, ProductID: filter.ProductID,
+		SKUID:   filter.SKUID,
+		BatchID: filter.BatchID,
+		Status:  strings.TrimSpace(filter.Status),
+		Secret:  strings.TrimSpace(filter.Secret),
+		BatchNo: strings.TrimSpace(filter.BatchNo), Source: filter.Source,
 	}
 }
 
@@ -146,6 +148,8 @@ func (h *AdminHandler) CreateCardSecretBatch(c *gin.Context) {
 			ginutil.RespondError(c, response.CodeNotFound, "error.product_not_found", nil)
 		case errors.Is(err, cardsecretapp.ErrProductFetchFailed):
 			ginutil.RespondError(c, response.CodeInternal, "error.product_fetch_failed", err)
+		case errors.Is(err, cardsecretapp.ErrDuplicate):
+			ginutil.RespondError(c, response.CodeBadRequest, "error.apple_pin_duplicate", nil)
 		case errors.Is(err, cardsecretapp.ErrBatchCreateFailed):
 			ginutil.RespondError(c, response.CodeInternal, "error.card_secret_batch_create_failed", err)
 		default:
@@ -155,7 +159,7 @@ func (h *AdminHandler) CreateCardSecretBatch(c *gin.Context) {
 	}
 
 	response.Success(c, gin.H{
-		"created":  created,
+		"created": created, "skipped": batch.Skipped,
 		"batch_id": batch.ID,
 		"batch_no": batch.BatchNo,
 	})
@@ -211,6 +215,8 @@ func (h *AdminHandler) ImportCardSecretCSV(c *gin.Context) {
 			ginutil.RespondError(c, response.CodeNotFound, "error.product_not_found", nil)
 		case errors.Is(err, cardsecretapp.ErrProductFetchFailed):
 			ginutil.RespondError(c, response.CodeInternal, "error.product_fetch_failed", err)
+		case errors.Is(err, cardsecretapp.ErrDuplicate):
+			ginutil.RespondError(c, response.CodeBadRequest, "error.apple_pin_duplicate", nil)
 		case errors.Is(err, cardsecretapp.ErrBatchCreateFailed):
 			ginutil.RespondError(c, response.CodeInternal, "error.card_secret_batch_create_failed", err)
 		default:
@@ -220,7 +226,7 @@ func (h *AdminHandler) ImportCardSecretCSV(c *gin.Context) {
 	}
 
 	response.Success(c, gin.H{
-		"created":  created,
+		"created": created, "skipped": batch.Skipped,
 		"batch_id": batch.ID,
 		"batch_no": batch.BatchNo,
 	})
@@ -263,15 +269,16 @@ func (h *AdminHandler) GetCardSecrets(c *gin.Context) {
 	secret := strings.TrimSpace(c.Query("secret"))
 	batchNo := strings.TrimSpace(c.Query("batch_no"))
 
-	items, total, err := h.service.ListCardSecrets(cardsecretapp.ListCardSecretInput{
+	id, _ := strconv.ParseUint(c.Query("id"), 10, 32)
+	items, total, err := h.service.ListCardSecrets(cardsecretapp.ListCardSecretInput{ID: uint(id),
 		ProductID: productID,
 		SKUID:     skuID,
 		BatchID:   batchID,
 		Status:    status,
 		Secret:    secret,
-		BatchNo:   batchNo,
-		Page:      page,
-		PageSize:  pageSize,
+		BatchNo:   batchNo, Source: strings.TrimSpace(c.Query("source")),
+		Page:     page,
+		PageSize: pageSize,
 	})
 	if err != nil {
 		switch {
@@ -325,6 +332,8 @@ func (h *AdminHandler) UpdateCardSecret(c *gin.Context) {
 			ginutil.RespondError(c, response.CodeNotFound, "error.card_secret_not_found", nil)
 		case errors.Is(err, cardsecretapp.ErrInvalid):
 			ginutil.RespondError(c, response.CodeBadRequest, "error.card_secret_invalid", nil)
+		case errors.Is(err, cardsecretapp.ErrPINLocked):
+			ginutil.RespondError(c, response.CodeBadRequest, "error.apple_pin_locked", nil)
 		case errors.Is(err, cardsecretapp.ErrUpdateFailed):
 			ginutil.RespondError(c, response.CodeInternal, "error.card_secret_update_failed", err)
 		default:
@@ -507,7 +516,7 @@ func (h *AdminHandler) GetCardSecretBatches(c *gin.Context) {
 		return
 	}
 
-	items, total, err := h.service.ListBatches(productID, skuID, page, pageSize)
+	items, total, err := h.service.ListBatches(productID, skuID, page, pageSize, strings.TrimSpace(c.Query("source")))
 	if err != nil {
 		switch {
 		case errors.Is(err, cardsecretapp.ErrProductSKURequired):

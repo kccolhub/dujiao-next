@@ -44,11 +44,7 @@ const parseSkuId = () => {
 const buildSkuLabel = (sku: AdminProductSKU | null | undefined) => {
   const skuCode = String(sku?.sku_code || '').trim()
   const specText = formatCurrentLocaleSkuSpec(sku?.spec_values, locale.value)
-  if (skuCode && specText) return `${skuCode} · ${specText}`
-  if (skuCode) return skuCode
-  if (specText) return specText
-  if (sku?.id) return `#${sku.id}`
-  return '-'
+  return [skuCode, specText, sku?.id ? `SKU ID #${sku.id}` : ''].filter(Boolean).join(' · ') || '-'
 }
 
 const buildProductLabel = (product: AdminProduct | null | undefined) => {

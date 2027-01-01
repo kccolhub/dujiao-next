@@ -57,7 +57,7 @@ func (s *Service) GetStats(productID, skuID uint) (*CardSecretStats, error) {
 }
 
 // ListBatches 获取批次列表
-func (s *Service) ListBatches(productID, skuID uint, page, pageSize int) ([]CardSecretBatchSummary, int64, error) {
+func (s *Service) ListBatches(productID, skuID uint, page, pageSize int, sources ...string) ([]CardSecretBatchSummary, int64, error) {
 	if productID == 0 {
 		return nil, 0, ErrInvalid
 	}
@@ -69,7 +69,7 @@ func (s *Service) ListBatches(productID, skuID uint, page, pageSize int) ([]Card
 	if s.batchRepo == nil {
 		return nil, 0, ErrBatchFetchFailed
 	}
-	items, total, err := s.batchRepo.ListByProduct(productID, skuID, page, pageSize)
+	items, total, err := s.batchRepo.ListByProduct(productID, skuID, page, pageSize, sources...)
 	if err != nil {
 		return nil, 0, ErrBatchFetchFailed
 	}

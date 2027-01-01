@@ -3,6 +3,7 @@ package migrations
 import (
 	"github.com/dujiao-next/internal/constants"
 	appledomain "github.com/dujiao-next/internal/modules/applegiftcard/domain"
+	secretstore "github.com/dujiao-next/internal/modules/cardsecret/infrastructure/gormstore"
 	"github.com/dujiao-next/internal/platform/database/gormdb"
 	"gorm.io/gorm"
 
@@ -78,6 +79,7 @@ func AutoMigrate() error {
 		&paymentdomain.Payment{},
 		&cardsecretdomain.Secret{},
 		&appledomain.Record{},
+		&appledomain.Binding{},
 		&cardsecretdomain.Batch{},
 		&giftcarddomain.GiftCard{},
 		&giftcarddomain.GiftCardBatch{},
@@ -113,6 +115,9 @@ func AutoMigrate() error {
 		return err
 	}
 
+	if err := secretstore.BackfillApplePINs(db); err != nil {
+		return err
+	}
 	if err := ensureUserOAuthIdentityUserProviderUniqueIndex(); err != nil {
 		return err
 	}

@@ -4,14 +4,35 @@ import { useI18n } from 'vue-i18n'
 import { useDebounceFn } from '@vueuse/core'
 import { Inbox, RefreshCw, Search } from 'lucide-vue-next'
 import { adminAPI } from '@/api/admin'
-import { formatDate } from '@/utils/format'
+import { RouterLink, useRoute } from 'vue-router'
+import type { AdminProduct } from '@/api/types'
+import { formatCurrentLocaleSkuSpec } from '@/utils/sku'
+import { notifyError, notifySuccess } from '@/utils/notify'
+import { useAdminAuthStore } from '@/stores/auth'
+import { formatDate, getLocalizedText } from '@/utils/format'
 import ListPagination from '@/components/ListPagination.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 
+interface Mapping {
+  amount: string
+  product_id: number
+  sku_id: number
+  label: string
+  enabled: boolean
+  valid: boolean
+}
 interface GiftRecord {
+  verified: boolean
+  stock_status: string
+  stock_id: number
+  product_id: number
+  sku_id: number
+  stock_label: string
+  processed_by: number
+  processed_at?: string
   id: number
   kind: 'sent' | 'received'
   sender: string
@@ -28,7 +49,89 @@ interface GiftRecord {
   created_at: string
 }
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const stockText = (key: string) => t('admin.appleStock.' + key)
+const auth = useAdminAuthStore()
+const route = useRoute()
+const exactId = ref(Number(route.query.id) || 0)
+const mappings = ref<Mapping[]>([])
+const bindingDialog = ref(false)
+const pending = ref(false)
+const amount = ref('')
+const productQuery = ref('')
+const productId = ref(0)
+const skuId = ref(0)
+const choices = ref<AdminProduct[]>([])
+const targetProduct = computed(() => choices.value.find(p => p.id === productId.value))
+const normalizedAmount = computed(() => {
+  const value = amount.value.trim()
+  if (!/^(0|[1-9]\d{0,7})(\.\d{1,2})?$/.test(value) || Number(value) <= 0) return ''
+  return Number(value).toFixed(2)
+})
+const mapping = (r: GiftRecord) => mappings.value.find(b => b.amount === r.amount)
+const state = (r: GiftRecord) => {
+  if (r.kind !== 'received') return 'notice'
+  if (r.stock_id) return r.stock_status
+  const b = mapping(r)
+  if (!b) return 'unbound'
+  if (!b.enabled) return 'disabled'
+  if (!b.valid) return 'invalid'
+  return r.verified ? 'pending' : 'review'
+}
+const target = (r: GiftRecord) => {
+  if (r.kind === 'sent') return ''
+  const b = mapping(r)
+  if (r.stock_id) return [r.stock_label, 'SKU ID #' + r.sku_id].filter(Boolean).join(' · ')
+  return b ? b.label + ' · SKU ID #' + b.sku_id : ''
+}
+let productSearch = 0
+async function findProducts() {
+  const token = ++productSearch
+  try {
+    const result = await adminAPI.getProducts({ page: 1, page_size: 100, search: productQuery.value.trim(), fulfillment_type: 'auto', is_active: true })
+    if (token !== productSearch) return
+    choices.value = (result.data.data || []).filter((p: AdminProduct) => p.is_active && !p.is_mapped && p.fulfillment_type === 'auto')
+    productId.value = 0
+    skuId.value = 0
+  } catch { notifyError(label('error')) }
+}
+function configure(value = '') {
+  amount.value = value
+  productQuery.value = ''
+  productId.value = skuId.value = 0
+  bindingDialog.value = true
+  void findProducts()
+}
+async function saveBinding(toggle?: Mapping) {
+  const data = toggle ? { amount: toggle.amount, product_id: toggle.product_id, sku_id: toggle.sku_id, enabled: !toggle.enabled }
+    : { amount: normalizedAmount.value, product_id: productId.value, sku_id: skuId.value, enabled: true }
+  if (!data.amount || !data.product_id || !data.sku_id || pending.value) return
+  const previous = mappings.value.find(b => b.amount === data.amount)
+  if (previous && previous.sku_id !== data.sku_id && !window.confirm(t('admin.appleStock.rebind', { amount: data.amount, old: previous.sku_id, next: data.sku_id }))) return
+  pending.value = true
+  try {
+    await adminAPI.saveAppleBinding(data)
+    await load(paging.value.page)
+    amount.value = ''
+    notifySuccess(stockText('saved'))
+  } catch { notifyError(stockText('saveError')) }
+  finally { pending.value = false }
+}
+async function restock(r: GiftRecord) {
+  const b = mapping(r)
+  if (!b?.enabled || !b.valid || pending.value) return
+  if (!window.confirm(t('admin.appleStock.' + (r.verified ? 'confirm' : 'approve'), { amount: r.amount, pin: r.pin_masked, target: target(r) }))) return
+  pending.value = true
+  try {
+    const res = await adminAPI.stockAppleGift(r.id, b.sku_id, !r.verified)
+    const status = res.data.data.status
+    if (status === 'stocked' || status === 'duplicate') notifySuccess(stockText(status))
+    else notifyError(stockText(status))
+    await load(paging.value.page)
+  } catch { notifyError(stockText('stockError')) }
+  finally { pending.value = false }
+}
+
 const label = (key: string) => t('admin.appleGiftRecords.' + key)
 const rows = ref<GiftRecord[]>([])
 const active = ref<GiftRecord | null>(null)
@@ -43,12 +146,14 @@ async function load(page = 1) {
   busy.value = true
   failed.value = false
   try {
-    const { data } = await adminAPI.getAppleGiftRecords({
+    const [{ data }, bindings] = await Promise.all([adminAPI.getAppleGiftRecords({
+      id: exactId.value || undefined,
       page, page_size: paging.value.page_size,
       kind: kind.value === 'all' ? undefined : kind.value,
       q: search.value.trim() || undefined,
-    })
+    }), adminAPI.getAppleBindings()])
     if (current !== sequence) return
+    mappings.value = (bindings.data.data || []).sort((a: Mapping, b: Mapping) => Number(a.amount) - Number(b.amount))
     rows.value = data.data || []
     paging.value = data.pagination || paging.value
   } catch {
@@ -59,9 +164,9 @@ async function load(page = 1) {
     if (current === sequence) busy.value = false
   }
 }
-const searchLater = useDebounceFn(() => load(), 300)
+const searchLater = useDebounceFn(() => { exactId.value = 0; void load() }, 300)
 watch(search, () => searchLater())
-watch(kind, () => load())
+watch(kind, () => { exactId.value = 0; void load() })
 onMounted(() => load())
 const details = computed(() => {
   const r = active.value
@@ -72,7 +177,11 @@ const details = computed(() => {
     ['sender', r.sender], ['recipient', r.recipient],
     ['amount', r.currency + ' ' + r.amount],
   ]
-  if (r.kind === 'received') fields.push(['pin', r.pin_masked])
+  if (r.kind === 'received') {
+    fields.push(['pin', r.pin_masked], ['verification', stockText(r.verified ? 'verified' : 'unverified')],
+      ['stock', stockText(state(r))], ['target', target(r)], ['stockId', r.stock_id ? '#' + r.stock_id : ''],
+      ['stockTime', r.processed_at ? formatDate(r.processed_at) : ''])
+  }
   else fields.push(['qty', r.quantity], ['order', r.order_number])
   return fields
 })
@@ -85,10 +194,14 @@ const details = computed(() => {
         <h1 class="text-xl font-semibold tracking-tight">{{ label('title') }}</h1>
         <p class="mt-1 text-sm text-muted-foreground">{{ label('note') }}</p>
       </div>
+      <div class="flex flex-wrap gap-2">
+      <Button v-if="auth.hasPermission('PUT:/admin/apple-gift-card-bindings')" @click="configure()">{{ stockText('configure') }}</Button>
       <Button variant="outline" :disabled="busy" @click="load(paging.page)">
         <RefreshCw class="size-4" :class="{ 'animate-spin': busy }" />{{ label('refresh') }}
       </Button>
+      </div>
     </div>
+    <Button v-if="exactId" variant="outline" @click="exactId = 0; load()">#{{ exactId }} · {{ label('all') }}</Button>
     <div class="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
       <div class="flex flex-wrap items-center justify-between gap-3 p-4">
         <div class="flex rounded-lg bg-muted p-1">
@@ -105,7 +218,7 @@ const details = computed(() => {
       <Table class="min-w-[960px]" :aria-busy="busy">
         <TableHeader class="border-y bg-muted/40">
           <TableRow>
-            <TableHead v-for="field in ['date','type','sender','recipient','amount','qty','order','pin','details']"
+            <TableHead v-for="field in ['date','type','sender','recipient','amount','qty','order','pin','stock','target','details']"
               :key="field" class="whitespace-nowrap px-4 text-xs">{{ label(field) }}</TableHead>
           </TableRow>
         </TableHeader>
@@ -121,6 +234,15 @@ const details = computed(() => {
             <TableCell class="px-4 tabular-nums">{{ r.quantity || '—' }}</TableCell>
             <TableCell class="px-4 font-mono text-xs">{{ r.order_number || '—' }}</TableCell>
             <TableCell class="px-4 font-mono text-xs">{{ r.pin_masked || '—' }}</TableCell>
+            <TableCell class="whitespace-nowrap px-4 text-xs">
+              <span class="rounded-md px-2 py-1" :class="r.stock_id ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-muted'">{{ stockText(state(r)) }}</span>
+              <div v-if="r.kind === 'received'" class="mt-2">
+                <RouterLink v-if="r.stock_id" class="text-primary hover:underline" :to="{ path: '/card-secrets', query: { id: r.stock_id, product_id: r.product_id, sku_id: r.sku_id } }">{{ label('stockId') }} #{{ r.stock_id }} ↗</RouterLink>
+                <button v-else-if="['pending','review'].includes(state(r)) && auth.hasPermission('POST:/admin/apple-gift-card-records/:id/stock')" class="font-medium text-primary hover:underline" :disabled="pending" @click="restock(r)">{{ stockText(r.verified ? 'restock' : 'reviewAction') }}</button>
+                <button v-else-if="auth.hasPermission('PUT:/admin/apple-gift-card-bindings')" class="text-primary hover:underline" @click="configure(r.amount)">{{ stockText('bind') }}</button>
+              </div>
+            </TableCell>
+            <TableCell class="min-w-48 px-4 text-xs">{{ target(r) || '—' }}</TableCell>
             <TableCell><Button variant="link" size="sm" @click="active = r">{{ label('details') }}</Button></TableCell>
           </TableRow>
         </TableBody>
@@ -136,6 +258,38 @@ const details = computed(() => {
         :total="paging.total" :page-size="paging.page_size" :page-size-options="[20, 50, 100]"
         @change-page="load" @change-page-size="size => { paging.page_size = size; load() }" />
     </div>
+    <Dialog v-model:open="bindingDialog">
+      <DialogContent class="max-h-[88vh] overflow-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{{ stockText('configure') }}</DialogTitle>
+          <DialogDescription>{{ stockText('hint') }}</DialogDescription>
+        </DialogHeader>
+        <div class="space-y-3 rounded-lg border p-4">
+          <div class="flex flex-wrap items-end gap-2">
+            <label class="w-32 text-xs">{{ label('amount') }} (USD)<Input v-model="amount" inputmode="decimal" placeholder="25.00" class="mt-1" /></label>
+            <label class="flex-1 text-xs">{{ stockText('product') }}<Input v-model="productQuery" class="mt-1" @keyup.enter="findProducts" /></label>
+            <Button variant="outline" @click="findProducts">{{ t('admin.common.search') }}</Button>
+          </div>
+          <select v-model.number="productId" :aria-label="stockText('product')" class="h-10 w-full rounded-md border bg-background px-3 text-sm" @change="skuId = 0">
+            <option :value="0">{{ stockText('product') }}</option>
+            <option v-for="p in choices" :key="p.id" :value="p.id">#{{ p.id }} · {{ getLocalizedText(p.title) || p.slug }}</option>
+          </select>
+          <select v-model.number="skuId" :disabled="!targetProduct" :aria-label="label('target')" class="h-10 w-full rounded-md border bg-background px-3 text-sm">
+            <option :value="0">{{ label('target') }}</option>
+            <option v-for="s in targetProduct?.skus?.filter(x => x.is_active)" :key="s.id" :value="s.id">{{ s.sku_code }} · {{ formatCurrentLocaleSkuSpec(s.spec_values, locale) }} · SKU ID #{{ s.id }}</option>
+          </select>
+          <Button :disabled="pending || !normalizedAmount || !skuId || !productId" @click="saveBinding()">{{ stockText('save') }}</Button>
+        </div>
+        <div class="divide-y">
+          <div v-for="b in mappings" :key="b.amount" class="flex items-center gap-3 py-3 text-sm">
+            <strong class="whitespace-nowrap tabular-nums">USD {{ b.amount }}</strong>
+            <div class="min-w-0 flex-1 break-words">{{ b.label }}<p class="text-xs text-muted-foreground">SKU ID #{{ b.sku_id }} · {{ stockText(!b.valid ? 'invalid' : b.enabled ? 'enabled' : 'disabled') }}</p></div>
+            <Button variant="outline" size="sm" @click="amount = b.amount">{{ stockText('edit') }}</Button>
+            <Button variant="outline" size="sm" :disabled="pending || (!b.enabled && !b.valid)" @click="saveBinding(b)">{{ stockText(b.enabled ? 'disable' : 'enable') }}</Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
     <Dialog :open="!!active" @update:open="open => { if (!open) active = null }">
       <DialogContent class="max-h-[90vh] overflow-auto">
         <DialogHeader>

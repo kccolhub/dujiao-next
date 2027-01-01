@@ -52,8 +52,12 @@ func (r *BatchStore) GetByID(id uint) (*cardsecretdomain.Batch, error) {
 	return &batch, nil
 }
 
+func (r *BatchStore) SetCount(id uint, count int) error {
+	return r.db.Model(&cardsecretdomain.Batch{}).Where("id = ?", id).Update("total_count", count).Error
+}
+
 // ListByProduct 按商品获取批次列表
-func (r *BatchStore) ListByProduct(productID, skuID uint, page, pageSize int) ([]cardsecretdomain.Batch, int64, error) {
+func (r *BatchStore) ListByProduct(productID, skuID uint, page, pageSize int, sources ...string) ([]cardsecretdomain.Batch, int64, error) {
 	if productID == 0 {
 		return nil, 0, errors.New("invalid product id")
 	}
@@ -62,6 +66,9 @@ func (r *BatchStore) ListByProduct(productID, skuID uint, page, pageSize int) ([
 		query = query.Where("sku_id = ?", skuID)
 	}
 
+	if len(sources) > 0 && sources[0] != "" {
+		query = query.Where("source = ?", sources[0])
+	}
 	var total int64
 	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, err

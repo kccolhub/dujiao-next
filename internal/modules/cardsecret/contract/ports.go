@@ -9,7 +9,7 @@ import (
 
 // Repository 持久化卡密库存并提供订单占用所需的原子状态迁移。
 type Repository interface {
-	CreateBatch(items []cardsecretdomain.Secret) error
+	CreateBatch(items []cardsecretdomain.Secret) (int, error)
 	List(filter ListFilter) ([]cardsecretdomain.Secret, int64, error)
 	ListIDs(filter ListFilter) ([]uint, error)
 	ListByIDs(ids []uint) ([]cardsecretdomain.Secret, error)
@@ -37,8 +37,9 @@ type Repository interface {
 // BatchRepository 持久化卡密导入批次。
 type BatchRepository interface {
 	Create(batch *cardsecretdomain.Batch) error
+	SetCount(id uint, count int) error
 	GetByID(id uint) (*cardsecretdomain.Batch, error)
-	ListByProduct(productID, skuID uint, page, pageSize int) ([]cardsecretdomain.Batch, int64, error)
+	ListByProduct(productID, skuID uint, page, pageSize int, sources ...string) ([]cardsecretdomain.Batch, int64, error)
 	DeleteByProduct(productID uint) error
 }
 

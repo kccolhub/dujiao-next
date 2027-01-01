@@ -75,7 +75,7 @@ const handleBatchCreate = async () => {
 
   batchSubmitting.value = true
   try {
-    await adminAPI.createCardSecretBatch({
+    const result = await adminAPI.createCardSecretBatch({
       product_id: props.productId,
       sku_id: props.skuId || undefined,
       secrets,
@@ -83,7 +83,7 @@ const handleBatchCreate = async () => {
       note: batchForm.value.note.trim(),
       deduplicate: batchForm.value.deduplicate,
     })
-    batchSuccess.value = t('admin.cardSecrets.success.batchCreated')
+    batchSuccess.value = t('admin.appleStock.counts', result.data.data)
     batchForm.value.secrets = ''
     emit('success')
   } catch (err: any) {
@@ -137,9 +137,9 @@ const handleImport = async () => {
     formData.append('note', importForm.value.note.trim())
     formData.append('deduplicate', String(importForm.value.deduplicate))
     formData.append('file', importForm.value.file)
-    await adminAPI.importCardSecretCSV(formData)
-    importSuccess.value = t('admin.cardSecrets.success.imported')
+    const result = await adminAPI.importCardSecretCSV(formData)
     resetImportForm()
+    importSuccess.value = t('admin.appleStock.counts', result.data.data)
     emit('success')
   } catch (err: any) {
     importError.value = err.message || t('admin.cardSecrets.errors.importFailed')

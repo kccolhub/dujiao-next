@@ -271,6 +271,8 @@ export interface AdminExportAvailableCardSecretsPayload {
 }
 
 export interface AdminCardSecretQueryPayload {
+  id?: number
+  source?: string
   product_id?: number
   sku_id?: number
   batch_id?: number
@@ -604,7 +606,12 @@ export const adminAPI = {
   importCardSecretCSV: (formData: FormData) =>
     api.post('/admin/card-secrets/import', formData),
   getCardSecrets: (params?: Record<string, unknown>) => api.get('/admin/card-secrets', { params }),
-  getAppleGiftRecords: (params: { page: number; page_size: number; kind?: string; q?: string }) =>
+  getAppleBindings: () => api.get('/admin/apple-gift-card-bindings'),
+  saveAppleBinding: (data: { amount: string; product_id: number; sku_id: number; enabled: boolean }) =>
+    api.put('/admin/apple-gift-card-bindings', data),
+  stockAppleGift: (id: number, sku_id: number, approve: boolean) =>
+    api.post(`/admin/apple-gift-card-records/${id}/stock`, { sku_id, approve }),
+  getAppleGiftRecords: (params: { id?: number; page: number; page_size: number; kind?: string; q?: string }) =>
     api.get('/admin/apple-gift-card-records', { params }),
   updateCardSecret: (id: number, data: Partial<AdminCardSecret>) => api.put(`/admin/card-secrets/${id}`, data),
   batchUpdateCardSecretStatus: (data: AdminBatchCardSecretStatusPayload) =>

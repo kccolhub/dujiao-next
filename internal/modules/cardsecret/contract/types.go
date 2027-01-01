@@ -2,12 +2,14 @@ package contract
 
 // ListFilter 描述卡密库存筛选和分页条件。
 type ListFilter struct {
+	ID        uint
 	ProductID uint
 	SKUID     uint
 	BatchID   uint
 	Status    string
 	Secret    string
 	BatchNo   string
+	Source    string
 	Page      int
 	PageSize  int
 }

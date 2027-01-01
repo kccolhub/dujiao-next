@@ -10,12 +10,14 @@ import (
 
 // ListCardSecretInput 卡密列表输入
 type ListCardSecretInput struct {
+	ID        uint
 	ProductID uint
 	SKUID     uint
 	BatchID   uint
 	Status    string
 	Secret    string
 	BatchNo   string
+	Source    string
 	Page      int
 	PageSize  int
 }
@@ -32,14 +34,14 @@ func (s *Service) ListCardSecrets(input ListCardSecretInput) ([]cardsecretdomain
 	}
 
 	items, total, err := s.secretRepo.List(cardsecretcontract.ListFilter{
-		ProductID: input.ProductID,
-		SKUID:     input.SKUID,
-		BatchID:   input.BatchID,
-		Status:    strings.TrimSpace(input.Status),
-		Secret:    strings.TrimSpace(input.Secret),
-		BatchNo:   strings.TrimSpace(input.BatchNo),
-		Page:      input.Page,
-		PageSize:  input.PageSize,
+		ID: input.ID, ProductID: input.ProductID,
+		SKUID:   input.SKUID,
+		BatchID: input.BatchID,
+		Status:  strings.TrimSpace(input.Status),
+		Secret:  strings.TrimSpace(input.Secret),
+		BatchNo: strings.TrimSpace(input.BatchNo), Source: strings.TrimSpace(input.Source),
+		Page:     input.Page,
+		PageSize: input.PageSize,
 	})
 	if err != nil {
 		return nil, 0, ErrFetchFailed
@@ -49,25 +51,25 @@ func (s *Service) ListCardSecrets(input ListCardSecretInput) ([]cardsecretdomain
 
 func (s *Service) buildRepositoryFilter(input ListCardSecretInput) cardsecretcontract.ListFilter {
 	return cardsecretcontract.ListFilter{
-		ProductID: input.ProductID,
-		SKUID:     input.SKUID,
-		BatchID:   input.BatchID,
-		Status:    strings.TrimSpace(input.Status),
-		Secret:    strings.TrimSpace(input.Secret),
-		BatchNo:   strings.TrimSpace(input.BatchNo),
-		Page:      input.Page,
-		PageSize:  input.PageSize,
+		ID: input.ID, ProductID: input.ProductID,
+		SKUID:   input.SKUID,
+		BatchID: input.BatchID,
+		Status:  strings.TrimSpace(input.Status),
+		Secret:  strings.TrimSpace(input.Secret),
+		BatchNo: strings.TrimSpace(input.BatchNo), Source: strings.TrimSpace(input.Source),
+		Page:     input.Page,
+		PageSize: input.PageSize,
 	}
 }
 
 func (s *Service) hasListFilter(input ListCardSecretInput) bool {
 	filter := s.buildRepositoryFilter(input)
-	return filter.ProductID > 0 ||
+	return filter.ID > 0 || filter.ProductID > 0 ||
 		filter.SKUID > 0 ||
 		filter.BatchID > 0 ||
 		filter.Status != "" ||
 		filter.Secret != "" ||
-		filter.BatchNo != ""
+		filter.Source != "" || filter.BatchNo != ""
 }
 
 // BatchUpdateCardSecretStatus 批量更新卡密状态
@@ -115,7 +117,10 @@ func (s *Service) UpdateCardSecret(id uint, secret, status string) (*cardsecretd
 		return nil, ErrNotFound
 	}
 	trimmedSecret := strings.TrimSpace(secret)
-	if trimmedSecret != "" {
+	if trimmedSecret != "" && trimmedSecret != item.Secret {
+		if item.ApplePINHash != nil || cardsecretdomain.AppleFingerprint(item.Secret) != nil {
+			return nil, ErrPINLocked
+		}
 		item.Secret = trimmedSecret
 	}
 	trimmedStatus := strings.TrimSpace(status)

@@ -1030,7 +1030,8 @@ watch(
 
             <div v-for="(sku, index) in form.skus" :key="`sku-${index}-${sku.id || 0}`" class="rounded-lg border border-border bg-background p-4 space-y-3">
               <div class="flex items-center justify-between">
-                <div class="text-xs font-medium text-muted-foreground">{{ t('admin.products.form.skuItemTitle', { index: index + 1 }) }}</div>
+                <div class="text-xs font-medium text-muted-foreground">{{ t('admin.products.form.skuItemTitle', { index: index + 1 }) }}
+                  <span v-if="sku.id" class="ml-2 rounded bg-background px-2 py-1 font-mono text-foreground">SKU ID #{{ sku.id }}</span></div>
                 <Button v-if="!editingIsMapped" type="button" size="sm" variant="destructive" @click="removeSKU(index)">
                   {{ t('admin.products.form.skuRemove') }}
                 </Button>

@@ -205,6 +205,7 @@ export interface AdminUserOAuthIdentity {
 
 // --- CardSecret ---
 export interface AdminCardSecretBatch {
+  apple_record_id?: number
   id: number
   product_id: number
   sku_id: number

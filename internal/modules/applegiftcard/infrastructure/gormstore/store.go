@@ -19,6 +19,9 @@ func (s *Store) Insert(ctx context.Context, r *domain.Record) (bool, error) {
 
 func (s *Store) List(ctx context.Context, f domain.Filter) ([]domain.Record, int64, error) {
 	db := s.db.WithContext(ctx).Model(&domain.Record{})
+	if f.ID > 0 {
+		db = db.Where("id = ?", f.ID)
+	}
 	if f.Kind != "" {
 		db = db.Where("kind = ?", f.Kind)
 	}

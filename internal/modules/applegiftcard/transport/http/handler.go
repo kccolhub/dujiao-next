@@ -34,7 +34,8 @@ func New(service *application.Service, keyURL string) *Handler {
 func (h *Handler) List(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
 	page, size := ginutil.ParsePaginationWithBounds(c, "page", "page_size", 20, 100)
-	f := domain.Filter{Page: page, PageSize: size, Kind: c.Query("kind"), Search: strings.TrimSpace(c.Query("q"))}
+	id, _ := strconv.ParseUint(c.Query("id"), 10, 32)
+	f := domain.Filter{ID: uint(id), Page: page, PageSize: size, Kind: c.Query("kind"), Search: strings.TrimSpace(c.Query("q"))}
 	if page > 1000000 || len(f.Search) > 998 || (f.Kind != "" && f.Kind != "sent" && f.Kind != "received") {
 		ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
 		return
@@ -107,4 +108,52 @@ func (h *Handler) Ingest(c *gin.Context) {
 	default:
 		c.Status(http.StatusNoContent)
 	}
+}
+
+func (h *Handler) Bindings(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	items, err := h.service.Bindings(c.Request.Context())
+	if err != nil {
+		ginutil.RespondError(c, response.CodeInternal, "error.internal_error", nil)
+		return
+	}
+	response.Success(c, items)
+}
+
+func (h *Handler) Save(c *gin.Context) {
+	admin, ok := ginutil.GetAdminID(c)
+	var req struct {
+		Amount    string `json:"amount"`
+		ProductID uint   `json:"product_id"`
+		SKUID     uint   `json:"sku_id"`
+		Enabled   *bool  `json:"enabled"`
+	}
+	if !ok || c.ShouldBindJSON(&req) != nil || req.Enabled == nil {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
+		return
+	}
+	b, err := h.service.SaveBinding(c.Request.Context(), domain.Binding{Amount: req.Amount, ProductID: req.ProductID, SKUID: req.SKUID, Enabled: *req.Enabled, UpdatedBy: admin})
+	if err != nil {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.card_secret_invalid", nil)
+		return
+	}
+	response.Success(c, b)
+}
+func (h *Handler) Stock(c *gin.Context) {
+	admin, ok := ginutil.GetAdminID(c)
+	id, err := ginutil.ParseParamUint(c, "id")
+	var req struct {
+		SKUID   uint `json:"sku_id"`
+		Approve bool `json:"approve"`
+	}
+	if !ok || err != nil || c.ShouldBindJSON(&req) != nil || req.SKUID == 0 {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
+		return
+	}
+	status, err := h.service.Restock(c.Request.Context(), id, req.SKUID, admin, req.Approve)
+	if err != nil {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.card_secret_invalid", nil)
+		return
+	}
+	response.Success(c, gin.H{"status": status})
 }

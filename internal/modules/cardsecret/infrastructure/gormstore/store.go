@@ -42,22 +42,32 @@ func (r *Store) Transaction(fn func(cardsecretcontract.Repository, cardsecretcon
 }
 
 // CreateBatch 批量创建卡密
-func (r *Store) CreateBatch(items []cardsecretdomain.Secret) error {
+func (r *Store) CreateBatch(items []cardsecretdomain.Secret) (int, error) {
 	if len(items) == 0 {
-		return nil
+		return 0, nil
 	}
-	return r.db.CreateInBatches(&items, 200).Error
+	for i := range items {
+		items[i].ApplePINHash = cardsecretdomain.AppleFingerprint(items[i].Secret)
+	}
+	result := r.db.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "apple_pin_hash"}}, DoNothing: true}).CreateInBatches(&items, 200)
+	return int(result.RowsAffected), result.Error
 }
 
 func (r *Store) buildListQuery(filter cardsecretcontract.ListFilter) *gorm.DB {
 	query := r.db.Model(&cardsecretdomain.Secret{}).
 		Where("card_secrets.deleted_at IS NULL").
 		Preload("Batch", "deleted_at IS NULL")
+	if filter.ID > 0 {
+		query = query.Where("card_secrets.id=?", filter.ID)
+	}
 	if filter.ProductID > 0 {
 		query = query.Where("card_secrets.product_id = ?", filter.ProductID)
 	}
 	if filter.SKUID > 0 {
 		query = query.Where("card_secrets.sku_id = ?", filter.SKUID)
+	}
+	if filter.Source != "" {
+		query = query.Where("card_secrets.batch_id IN (?)", r.db.Model(&cardsecretdomain.Batch{}).Select("id").Where("source = ? AND deleted_at IS NULL", filter.Source))
 	}
 	if status := strings.TrimSpace(filter.Status); status != "" {
 		query = query.Where("card_secrets.status = ?", status)
@@ -236,6 +246,7 @@ func (r *Store) GetByID(id uint) (*cardsecretdomain.Secret, error) {
 
 // Update 更新卡密
 func (r *Store) Update(secret *cardsecretdomain.Secret) error {
+	secret.ApplePINHash = cardsecretdomain.AppleFingerprint(secret.Secret)
 	return r.db.Save(secret).Error
 }
 

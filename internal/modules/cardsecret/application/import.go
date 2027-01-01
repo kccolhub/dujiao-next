@@ -100,12 +100,24 @@ func (s *Service) CreateCardSecretBatch(input CreateCardSecretBatchInput) (*card
 				UpdatedAt: now,
 			})
 		}
-		if err := secretRepo.CreateBatch(items); err != nil {
+		created, err := secretRepo.CreateBatch(items)
+		if err != nil {
 			return ErrCreateFailed
+		}
+		if created == 0 {
+			return ErrDuplicate
+		}
+		if created != len(items) {
+			batch.Skipped = len(items) - created
+			batch.TotalCount = created
+			return batchRepo.SetCount(batch.ID, created)
 		}
 		return nil
 	})
 	if err != nil {
+		if errors.Is(err, ErrDuplicate) {
+			return nil, 0, ErrDuplicate
+		}
 		if errors.Is(err, ErrBatchCreateFailed) {
 			return nil, 0, ErrBatchCreateFailed
 		}

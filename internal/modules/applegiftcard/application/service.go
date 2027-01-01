@@ -17,8 +17,9 @@ import (
 )
 
 type Service struct {
-	store contract.Store
-	key   []byte
+	inventory contract.Inventory
+	store     contract.Store
+	key       []byte
 }
 
 func New(store contract.Store, secret string) *Service {
@@ -30,8 +31,9 @@ func New(store contract.Store, secret string) *Service {
 }
 
 type Event struct {
-	Status string `json:"status"`
-	Mail   struct {
+	Verified bool   `json:"apple_dkim_verified,omitempty"`
+	Status   string `json:"status"`
+	Mail     struct {
 		From      string     `json:"from"`
 		To        string     `json:"to"`
 		MessageID string     `json:"message_id"`
@@ -89,6 +91,7 @@ func (s *Service) Record(ctx context.Context, event Event) (bool, error) {
 		if err != nil {
 			return false, err
 		}
+		r.Verified = event.Verified && m.To != ""
 		r.PINEncrypted = encrypted
 		r.PINMasked = "************" + c.PIN[12:]
 	default:
@@ -101,12 +104,18 @@ func (s *Service) Record(ctx context.Context, event Event) (bool, error) {
 		mac.Write([]byte("id:" + m.MessageID))
 	} else {
 		mac.Write([]byte("event:"))
+		event.Verified = false
 		if err := json.NewEncoder(mac).Encode(event); err != nil {
 			return false, err
 		}
 	}
 	r.EventKey = hex.EncodeToString(mac.Sum(nil))
-	return s.store.Insert(ctx, &r)
+	created, err := s.store.Insert(ctx, &r)
+	// Keep mail even if inventory is unavailable. Unfinished records remain retryable.
+	if err == nil && created && s.inventory != nil && r.Verified {
+		_, _ = s.stock(ctx, r.ID, 0, 0, false)
+	}
+	return created, err
 }
 
 func (s *Service) List(ctx context.Context, f domain.Filter) ([]domain.Record, int64, error) {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useDebounceFn } from '@vueuse/core'
 import { adminAPI, type AdminCardSecretQueryPayload } from '@/api/admin'
@@ -54,7 +54,12 @@ const cardSecretPagination = ref({
   total_page: 1,
 })
 
+const route = useRoute()
+const exactId = ref(Number(route.query.id) || 0)
+const sources = ['manual', 'csv', 'apple_mail']
+const sourceLabel = (source?: string) => source && sources.includes(source) ? t('admin.appleStock.' + source) : '—'
 const filters = reactive({
+  source: '__all__',
   status: '__all__',
   secret: '',
   batchNo: '',
@@ -90,11 +95,7 @@ const parseSkuId = () => {
 const buildSkuLabel = (sku: AdminProductSKU | null | undefined) => {
   const skuCode = String(sku?.sku_code || '').trim()
   const specText = formatCurrentLocaleSkuSpec(sku?.spec_values, locale.value)
-  if (skuCode && specText) return `${skuCode} · ${specText}`
-  if (skuCode) return skuCode
-  if (specText) return specText
-  if (sku?.id) return `#${sku.id}`
-  return '-'
+  return [skuCode, specText, sku?.id ? `SKU ID #${sku.id}` : ''].filter(Boolean).join(' · ') || '-'
 }
 
 const buildProductLabel = (product: AdminProduct | null | undefined) => {
@@ -169,7 +170,7 @@ const syncSkuSelection = () => {
 const resolveSkuLabelById = (skuID: number) => {
   if (!skuID) return '-'
   const target = availableSkus.value.find((sku) => sku.id === skuID)
-  if (!target) return `#${skuID}`
+  if (!target) return `SKU ID #${skuID}`
   return target.label
 }
 
@@ -230,6 +231,8 @@ const hasActionableScope = computed(() => currentScopeCount.value > 0)
 
 const currentQueryFilter = computed<AdminCardSecretQueryPayload>(() => {
   const payload: AdminCardSecretQueryPayload = {
+    id: exactId.value || undefined,
+    source: normalizeFilterValue(filters.source) || undefined,
     status: normalizeFilterValue(filters.status) || undefined,
     secret: String(filters.secret || '').trim() || undefined,
     batch_no: String(filters.batchNo || '').trim() || undefined,
@@ -410,6 +413,7 @@ const fetchBatches = async (page = 1, options: ListFetchOptions = {}) => {
       sku_id: currentSkuId.value || undefined,
       page,
       page_size: batchPagination.value.page_size,
+      source: normalizeFilterValue(filters.source) || undefined,
     })
     batches.value = response.data.data || []
     batchPagination.value = response.data.pagination || batchPagination.value
@@ -484,22 +488,37 @@ const handleSearchProducts = async () => {
 const debouncedSearchProducts = useDebounceFn(handleSearchProducts, 300)
 
 const handleProductSelectionChange = async () => {
+  exactId.value = 0
   skuFilterValue.value = '__all__'
   clearBatchFilter()
   await refreshAll()
 }
 
 const handleSkuSelectionChange = async () => {
+  exactId.value = 0
   clearBatchFilter()
   await refreshAll()
 }
 
+const changeSource = async (value: unknown) => {
+  filters.source = String(value ?? '__all__')
+  exactId.value = 0
+  clearBatchFilter()
+  selectedSecretIds.value = []
+  clearBatchActionMessages()
+  await Promise.all([fetchBatches(1), fetchCardSecrets(1)])
+}
+
 const applyListFilters = async () => {
+  exactId.value = 0
   clearBatchActionMessages()
   await fetchCardSecrets(1, { preserveRows: true })
 }
 
 const resetListFilters = async () => {
+  exactId.value = 0
+  filters.source = '__all__'
+  await fetchBatches(1)
   filters.status = '__all__'
   filters.secret = ''
   filters.batchNo = ''
@@ -715,7 +734,11 @@ const secretSkuLabel = (secret: AdminCardSecret) => resolveSkuLabelById(Number(s
 
 onMounted(async () => {
   await loadProductOptions()
-  await fetchCardSecrets(1)
+  if (Number(route.query.product_id)) {
+    selectedProductValue.value = String(route.query.product_id)
+    if (Number(route.query.sku_id)) skuFilterValue.value = String(route.query.sku_id)
+    await refreshAll()
+  } else await fetchCardSecrets(1)
 })
 </script>
 
@@ -905,6 +928,7 @@ onMounted(async () => {
               <div class="space-y-1">
                 <p class="text-sm font-medium text-foreground">{{ batch.batch_no || `#${batch.id}` }}</p>
                 <p class="text-xs text-muted-foreground">#{{ batch.id }} · {{ batchSkuLabel(batch) }}</p>
+                <span class="inline-block rounded bg-muted px-2 py-0.5 text-xs">{{ sourceLabel(batch.source) }}</span>
               </div>
               <span class="rounded-full bg-muted px-2 py-1 text-[11px] text-muted-foreground">
                 {{ batch.total_count }}
@@ -942,10 +966,10 @@ onMounted(async () => {
         <div class="space-y-4">
           <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
             <div>
-              <h2 class="text-lg font-semibold text-foreground">{{ t('admin.cardSecrets.listTitle') }}</h2>
+              <h2 class="text-lg font-semibold text-foreground">{{ t('admin.cardSecrets.listTitle') }} <span v-if="exactId" class="font-mono text-sm">#{{ exactId }}</span></h2>
               <p class="text-xs text-muted-foreground">{{ currentBatchFilterText }}</p>
             </div>
-            <div class="grid w-full grid-cols-1 gap-3 md:grid-cols-4 lg:max-w-4xl">
+            <div class="grid w-full grid-cols-1 gap-3 md:grid-cols-3 xl:grid-cols-5 lg:max-w-5xl">
               <Input
                 v-model="filters.secret"
                 :placeholder="t('admin.cardSecrets.filters.secretPlaceholder')"
@@ -956,6 +980,13 @@ onMounted(async () => {
                 :placeholder="t('admin.cardSecrets.filters.batchNoPlaceholder')"
                 @keyup.enter="applyListFilters"
               />
+              <Select :model-value="filters.source" @update:model-value="changeSource">
+                <SelectTrigger class="h-10" :aria-label="t('admin.appleStock.source')"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all__">{{ t('admin.appleStock.all') }}</SelectItem>
+                  <SelectItem v-for="source in sources" :key="source" :value="source">{{ sourceLabel(source) }}</SelectItem>
+                </SelectContent>
+              </Select>
               <Select v-model="filters.status">
                 <SelectTrigger class="h-10">
                   <SelectValue :placeholder="t('admin.cardSecrets.statusAll')" />
@@ -1070,6 +1101,7 @@ onMounted(async () => {
                 <TableHead class="min-w-[100px] px-4 py-3">{{ t('admin.cardSecrets.listTable.sku') }}</TableHead>
                 <TableHead class="min-w-[90px] px-4 py-3">{{ t('admin.cardSecrets.listTable.status') }}</TableHead>
                 <TableHead class="min-w-[90px] px-4 py-3">{{ t('admin.cardSecrets.listTable.orderId') }}</TableHead>
+                <TableHead class="min-w-[110px] px-4 py-3">{{ t('admin.appleStock.source') }}</TableHead>
                 <TableHead class="min-w-[90px] px-4 py-3">{{ t('admin.cardSecrets.listTable.batchId') }}</TableHead>
                 <TableHead class="min-w-[100px] px-4 py-3">{{ t('admin.cardSecrets.listTable.createdAt') }}</TableHead>
                 <TableHead class="min-w-[100px] px-4 py-3 text-right">{{ t('admin.cardSecrets.listTable.action') }}</TableHead>
@@ -1077,12 +1109,12 @@ onMounted(async () => {
             </TableHeader>
             <TableBody class="divide-y divide-border">
               <TableRow v-if="cardSecretsLoading">
-                <TableCell :colspan="10" class="p-0">
-                  <TableSkeleton :columns="10" :rows="5" />
+                <TableCell :colspan="11" class="p-0">
+                  <TableSkeleton :columns="11" :rows="5" />
                 </TableCell>
               </TableRow>
               <TableRow v-else-if="cardSecrets.length === 0">
-                <TableCell colspan="10" class="px-4 py-6 text-center text-muted-foreground">{{ t('admin.cardSecrets.emptyList') }}</TableCell>
+                <TableCell colspan="11" class="px-4 py-6 text-center text-muted-foreground">{{ t('admin.cardSecrets.emptyList') }}</TableCell>
               </TableRow>
               <TableRow v-for="secret in cardSecrets" :key="secret.id" class="hover:bg-muted/30">
                 <TableCell class="px-4 py-3">
@@ -1128,6 +1160,12 @@ onMounted(async () => {
                       {{ t('admin.cardSecrets.listTable.usedOrderHint') }}
                     </span>
                   </div>
+                </TableCell>
+                <TableCell class="px-4 py-3 text-xs whitespace-nowrap">
+                  <RouterLink v-if="secret.batch?.apple_record_id" class="text-primary hover:underline" :to="{ path: '/apple-gift-card-records', query: { id: secret.batch.apple_record_id } }">
+                    {{ sourceLabel(secret.batch.source) }} ↗
+                  </RouterLink>
+                  <span v-else class="rounded bg-muted px-2 py-1">{{ sourceLabel(secret.batch?.source) }}</span>
                 </TableCell>
                 <TableCell class="min-w-[90px] px-4 py-3 text-xs text-muted-foreground">
                   <button

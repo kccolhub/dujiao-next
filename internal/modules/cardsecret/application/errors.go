@@ -3,6 +3,8 @@ package application
 import "errors"
 
 var (
+	ErrDuplicate          = errors.New("duplicate apple pin")
+	ErrPINLocked          = errors.New("immutable apple pin")
 	ErrNotFound           = errors.New("not found")
 	ErrInsufficient       = errors.New("card secret insufficient")
 	ErrInvalid            = errors.New("card secret invalid")

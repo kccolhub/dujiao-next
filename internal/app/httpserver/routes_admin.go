@@ -180,7 +180,11 @@ func registerAdminRoutes(
 	// API 凭证审核管理
 	apicredentialtransport.RegisterAdminRoutes(authorized, adminApiCredentialHandler)
 	externalhttp.RegisterAdminRoutes(authorized, externalhttp.New(c.ExternalFulfillmentService))
-	authorized.GET("/apple-gift-card-records", applehttp.New(c.AppleGiftCards, "").List)
+	appleCards := applehttp.New(c.AppleGiftCards, "")
+	authorized.GET("/apple-gift-card-records", appleCards.List)
+	authorized.GET("/apple-gift-card-bindings", appleCards.Bindings)
+	authorized.PUT("/apple-gift-card-bindings", appleCards.Save)
+	authorized.POST("/apple-gift-card-records/:id/stock", appleCards.Stock)
 
 	// 站点对接连接管理
 	siteconnectiontransport.RegisterAdminRoutes(authorized, siteconnectiontransport.NewAdminHandler(
