@@ -84,6 +84,19 @@ func (s *Inventory) SaveBinding(ctx context.Context, b apple.Binding) (apple.Bin
 	return b, err
 }
 
+// Match the previously displayed SKU too, so a stale dialog cannot remove
+// another operator's replacement binding. Stock and history are independent.
+func (s *Inventory) Unbind(ctx context.Context, amount string, sku uint) error {
+	result := s.db.WithContext(ctx).Where("amount=? AND sku_id=?", amount, sku).Delete(&apple.Binding{})
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected != 1 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}
+
 // A locked record and mapping protect against duplicate clicks and stale
 // targets. The unique PIN index arbitrates races with manual/CSV imports.
 func (s *Inventory) Stock(ctx context.Context, id, expectedSKU, adminID uint, approve bool, decrypt func(string) (string, error)) (string, error) {

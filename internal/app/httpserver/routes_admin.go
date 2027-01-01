@@ -184,6 +184,7 @@ func registerAdminRoutes(
 	authorized.GET("/apple-gift-card-records", appleCards.List)
 	authorized.GET("/apple-gift-card-bindings", appleCards.Bindings)
 	authorized.PUT("/apple-gift-card-bindings", appleCards.Save)
+	authorized.DELETE("/apple-gift-card-bindings/:amount/:sku", appleCards.Unbind)
 	authorized.POST("/apple-gift-card-records/:id/stock", appleCards.Stock)
 
 	// 站点对接连接管理

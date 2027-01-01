@@ -57,6 +57,7 @@ func BuiltinRoleSeeds() []RoleSeed {
 				{Object: "/admin/apple-gift-card-records", Action: "GET"},
 				{Object: "/admin/apple-gift-card-bindings", Action: "GET"},
 				{Object: "/admin/apple-gift-card-bindings", Action: "PUT"},
+				{Object: "/admin/apple-gift-card-bindings/:amount/:sku", Action: "DELETE"},
 				{Object: "/admin/apple-gift-card-records/:id/stock", Action: "POST"},
 				{Object: "/admin/card-secrets/:id", Action: "*"},
 				{Object: "/admin/card-secrets/batch", Action: "POST"},

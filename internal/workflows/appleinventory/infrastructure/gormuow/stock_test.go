@@ -132,4 +132,17 @@ func TestAppleInventory(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, db.Model(&sku).Update("is_active", false).Error)
 	check(load(14).ID, sku.ID, false, "invalid")
+	require.Error(t, app.Unbind(ctx, b.Amount, sku.ID+1))
+	require.NoError(t, app.Unbind(ctx, b.Amount, sku.ID))
+	check(load(14).ID, sku.ID, false, "unbound")
+	require.NoError(t, receive(15, "XTEST00000000007", true))
+	require.Zero(t, load(15).StockID)
+	require.Equal(t, sku.ID, load(1).SKUID)
+	require.Equal(t, "stocked", load(1).StockStatus)
+	require.NoError(t, db.Model(&sku).Update("is_active", true).Error)
+	b.Amount = "30.00"
+	_, err = app.SaveBinding(ctx, b)
+	require.NoError(t, err)
+	require.NoError(t, db.Model(&card.Secret{}).Where("status=?", "available").Count(&count).Error)
+	require.EqualValues(t, 4, count)
 }

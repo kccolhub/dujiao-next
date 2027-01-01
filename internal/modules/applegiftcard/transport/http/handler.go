@@ -142,6 +142,18 @@ func (h *Handler) Save(c *gin.Context) {
 	}
 	response.Success(c, b)
 }
+func (h *Handler) Unbind(c *gin.Context) {
+	if _, ok := ginutil.GetAdminID(c); !ok {
+		return
+	}
+	sku, err := ginutil.ParseParamUint(c, "sku")
+	if err != nil || h.service.Unbind(c.Request.Context(), c.Param("amount"), sku) != nil {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.card_secret_invalid", nil)
+		return
+	}
+	response.Success(c, gin.H{"unbound": true})
+}
+
 func (h *Handler) Stock(c *gin.Context) {
 	admin, ok := ginutil.GetAdminID(c)
 	if !ok {

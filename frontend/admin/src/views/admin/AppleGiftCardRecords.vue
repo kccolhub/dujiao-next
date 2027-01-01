@@ -82,7 +82,7 @@ const target = (r: GiftRecord) => {
   if (r.kind === 'sent') return ''
   const b = mapping(r)
   if (r.stock_id) return [r.stock_label, 'SKU ID #' + r.sku_id].filter(Boolean).join(' · ')
-  return b ? b.label + ' · SKU ID #' + b.sku_id : ''
+  return b?.enabled && b.valid ? b.label + ' · SKU ID #' + b.sku_id : ''
 }
 let productSearch = 0
 async function findProducts() {
@@ -116,6 +116,18 @@ async function saveBinding(toggle?: Mapping) {
     notifySuccess(stockText('saved'))
   } catch { notifyError(stockText('saveError')) }
   finally { pending.value = false }
+}
+async function unbind(b: Mapping) {
+  if (pending.value || !window.confirm(t('admin.appleStock.unbindConfirm', { amount: b.amount, sku: b.sku_id }))) return
+  pending.value = true
+  try {
+    await adminAPI.unbindAppleGift(b.amount, b.sku_id)
+    await load(paging.value.page)
+    notifySuccess(stockText('unboundDone'))
+  } catch {
+    notifyError(stockText('changed'))
+    await load(paging.value.page)
+  } finally { pending.value = false }
 }
 async function restock(r: GiftRecord) {
   const b = mapping(r)
@@ -281,11 +293,12 @@ const details = computed(() => {
           <Button :disabled="pending || !normalizedAmount || !skuId || !productId" @click="saveBinding()">{{ stockText('save') }}</Button>
         </div>
         <div class="divide-y">
-          <div v-for="b in mappings" :key="b.amount" class="flex items-center gap-3 py-3 text-sm">
+          <div v-for="b in mappings" :key="b.amount" class="flex flex-wrap items-center gap-2 py-3 text-sm">
             <strong class="whitespace-nowrap tabular-nums">USD {{ b.amount }}</strong>
             <div class="min-w-0 flex-1 break-words">{{ b.label }}<p class="text-xs text-muted-foreground">SKU ID #{{ b.sku_id }} · {{ stockText(!b.valid ? 'invalid' : b.enabled ? 'enabled' : 'disabled') }}</p></div>
             <Button variant="outline" size="sm" @click="amount = b.amount">{{ stockText('edit') }}</Button>
             <Button variant="outline" size="sm" :disabled="pending || (!b.enabled && !b.valid)" @click="saveBinding(b)">{{ stockText(b.enabled ? 'disable' : 'enable') }}</Button>
+            <Button v-if="auth.hasPermission('DELETE:/admin/apple-gift-card-bindings/:amount/:sku')" variant="ghost" class="text-destructive" size="sm" :disabled="pending" @click="unbind(b)">{{ stockText('unbind') }}</Button>
           </div>
         </div>
       </DialogContent>

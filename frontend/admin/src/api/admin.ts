@@ -607,6 +607,7 @@ export const adminAPI = {
     api.post('/admin/card-secrets/import', formData),
   getCardSecrets: (params?: Record<string, unknown>) => api.get('/admin/card-secrets', { params }),
   getAppleBindings: () => api.get('/admin/apple-gift-card-bindings'),
+  unbindAppleGift: (amount: string, sku: number) => api.delete(`/admin/apple-gift-card-bindings/${encodeURIComponent(amount)}/${sku}`),
   saveAppleBinding: (data: { amount: string; product_id: number; sku_id: number; enabled: boolean }) =>
     api.put('/admin/apple-gift-card-bindings', data),
   stockAppleGift: (id: number, sku_id: number, approve: boolean) =>

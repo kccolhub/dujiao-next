@@ -20,6 +20,13 @@ func (s *Service) SaveBinding(ctx context.Context, b domain.Binding) (domain.Bin
 	}
 	return s.inventory.SaveBinding(ctx, b)
 }
+func (s *Service) Unbind(ctx context.Context, amount string, sku uint) error {
+	if s.inventory == nil || !amountPattern.MatchString(amount) || sku == 0 {
+		return ErrInvalid
+	}
+	return s.inventory.Unbind(ctx, amount, sku)
+}
+
 func (s *Service) Restock(ctx context.Context, id, sku, admin uint, approve bool) (string, error) {
 	if s.inventory == nil || id == 0 || sku == 0 || admin == 0 {
 		return "", ErrInvalid
