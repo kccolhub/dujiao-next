@@ -46,6 +46,7 @@ import (
 
 func (c *Container) initRepositories() error {
 	db := gormdb.DB
+	probeInventory(db)
 	if c.WebDAVUploads != nil && c.Config.Upload.WebDAV.PublicURL != "" {
 		if err := contentgormstore.NewMediaStore(db).BackfillWebDAVNames(c.WebDAVUploads.LegacyName); err != nil {
 			return fmt.Errorf("backfill WebDAV media names: %w", err)
