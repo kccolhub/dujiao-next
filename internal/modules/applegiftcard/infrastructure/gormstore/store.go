@@ -27,7 +27,7 @@ func (s *Store) List(ctx context.Context, f domain.Filter) ([]domain.Record, int
 	}
 	if q := strings.TrimSpace(f.Search); q != "" {
 		term := "%" + strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(strings.ToLower(q)) + "%"
-		db = db.Where("(LOWER(order_number) LIKE ? ESCAPE '!' OR LOWER(message_id) LIKE ? ESCAPE '!' OR LOWER(sender) LIKE ? ESCAPE '!' OR LOWER(recipient) LIKE ? ESCAPE '!' OR LOWER(mail_to) LIKE ? ESCAPE '!' OR LOWER(pin_masked) LIKE ? ESCAPE '!')", term, term, term, term, term, term)
+		db = db.Where("(LOWER(order_number) LIKE ? ESCAPE '!' OR LOWER(message_id) LIKE ? ESCAPE '!' OR LOWER(sender) LIKE ? ESCAPE '!' OR LOWER(sender_name) LIKE ? ESCAPE '!' OR LOWER(quoted_recipient) LIKE ? ESCAPE '!' OR LOWER(recipient) LIKE ? ESCAPE '!' OR LOWER(mail_to) LIKE ? ESCAPE '!' OR LOWER(pin_masked) LIKE ? ESCAPE '!')", term, term, term, term, term, term, term, term)
 	}
 	var total int64
 	if err := db.Count(&total).Error; err != nil {
@@ -45,4 +45,32 @@ func (s *Store) FindDetail(ctx context.Context, id uint) (*domain.Record, error)
 		return nil, result.Error
 	}
 	return &r, nil
+}
+
+func (s *Store) BackfillDisplayFields(ctx context.Context, derive func(*domain.Record) error) error {
+	db := s.db.WithContext(ctx)
+	var batch []domain.Record
+	var firstErr error
+	result := db.Select("id", "kind", "sender", "verified", "preview_encrypted").
+		Where("kind = ? AND sender_name IS NULL AND preview_encrypted <> ''", "received").
+		FindInBatches(&batch, 25, func(_ *gorm.DB, _ int) error {
+			for i := range batch {
+				r := &batch[i]
+				if err := derive(r); err != nil {
+					if firstErr == nil {
+						firstErr = err
+					}
+					continue
+				}
+				if err := db.Model(&domain.Record{}).Where("id = ? AND sender_name IS NULL", r.ID).
+					UpdateColumns(map[string]any{"sender_name": r.SenderName, "quoted_recipient": r.QuotedRecipient}).Error; err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+	if result.Error != nil {
+		return result.Error
+	}
+	return firstErr
 }

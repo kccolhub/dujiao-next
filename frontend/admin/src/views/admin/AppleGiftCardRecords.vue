@@ -37,6 +37,8 @@ interface GiftRecord {
   processed_at?: string
   id: number
   kind: 'sent' | 'received'
+  sender_name?: string
+  quoted_recipient?: string
   sender: string
   recipient: string
   amount: string
@@ -167,6 +169,17 @@ async function restock(r: GiftRecord) {
 
 const label = (key: string) => t('admin.appleGiftRecords.' + key)
 const rows = ref<GiftRecord[]>([])
+const partyFields = ['sender', 'recipient'] as const
+const partyValue = (r: GiftRecord, field: typeof partyFields[number]) =>
+  field === 'sender' ? r.sender || r.sender_name || '' : r.quoted_recipient || r.recipient
+function partyHint(r: GiftRecord, field: string) {
+  if (field === 'sender' && !r.sender && r.sender_name) return label('nonEmail')
+  if (field === 'recipient' && r.kind === 'received') {
+    if (r.quoted_recipient) return label('quoted')
+    if (!r.verified && r.recipient) return label('mailToOnly')
+  }
+  return ''
+}
 const active = ref<GiftRecord | null>(null)
 interface MailDetail {
   pin?: string
@@ -236,7 +249,7 @@ const details = computed(() => {
   const fields: Array<[string, string]> = [
     ['messageId', r.message_id], ['date', r.sent_at ? formatDate(r.sent_at) : ''],
     ['logged', formatDate(r.created_at)], ['from', r.mail_from], ['to', r.mail_to],
-    ['sender', r.sender], ['recipient', r.recipient],
+    ['sender', partyValue(r, 'sender')], ['recipient', partyValue(r, 'recipient')],
     ['amount', r.currency + ' ' + r.amount],
   ]
   if (r.kind === 'received') {
@@ -292,7 +305,10 @@ const details = computed(() => {
               <span class="inline-flex whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium"
                 :class="r.kind === 'received' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-blue-500/10 text-blue-700 dark:text-blue-400'">{{ label(r.kind) }}</span>
             </TableCell>
-            <TableCell v-for="field in (['sender','recipient'] as const)" :key="field" class="max-w-52 truncate px-4" :title="r[field]">{{ r[field] || '—' }}</TableCell>
+            <TableCell v-for="field in partyFields" :key="field" class="px-4">
+              <div class="max-w-52 truncate" :title="partyValue(r, field)">{{ partyValue(r, field) || '—' }}</div>
+              <span v-if="partyHint(r, field)" class="mt-1 inline-block whitespace-nowrap rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">{{ partyHint(r, field) }}</span>
+            </TableCell>
             <TableCell class="whitespace-nowrap px-4 font-medium tabular-nums">{{ r.currency }} {{ r.amount }}</TableCell>
             <TableCell class="px-4 tabular-nums">{{ r.quantity || '—' }}</TableCell>
             <TableCell class="px-4 font-mono text-xs">{{ r.order_number || '—' }}</TableCell>
@@ -374,7 +390,10 @@ const details = computed(() => {
           <dl class="min-w-0 divide-y">
             <div v-for="[key, value] in details" :key="key" class="grid grid-cols-[7rem_1fr] gap-3 py-2.5 text-sm">
               <dt class="text-muted-foreground">{{ label(key) }}</dt>
-              <dd class="break-all" :class="{ 'font-mono text-xs': key === 'messageId', 'font-mono font-semibold select-all': key === 'pin' }">{{ value || label('unknown') }}</dd>
+              <dd class="break-all" :class="{ 'font-mono text-xs': key === 'messageId', 'font-mono font-semibold select-all': key === 'pin' }">
+                {{ value || label('unknown') }}
+                <span v-if="active && partyHint(active, key)" class="ml-1 inline-block whitespace-nowrap rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">{{ partyHint(active, key) }}</span>
+              </dd>
             </div>
           </dl>
           <section v-if="canRead" class="min-w-0 space-y-3">

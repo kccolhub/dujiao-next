@@ -170,3 +170,52 @@ func TestDetailKeepsPreviewAndFullPINOutOfList(t *testing.T) {
 	require.NotContains(t, get("/0"), e.Card.PIN)
 	require.NotContains(t, get("/999"), e.Card.PIN)
 }
+
+func TestDisplayHintsFromPreview(t *testing.T) {
+	db, _ := setup(t, "")
+	svc := application.New(gormstore.New(db), "preview-test")
+	e := application.Event{Status: "found"}
+	e.Mail.From, e.Mail.To = "relay@example.test", "hook@example.test"
+	e.Card.Kind, e.Card.Currency, e.Card.Amount = "received", "USD", "25.00"
+	e.Card.PIN, e.Card.Recipient = "XTEST00000000001", e.Mail.To
+	e.Preview = &application.Preview{
+		Subject: "Fwd: [Nodus HTML TEST B02-10 · USD 25] Nodus Test sent you an Apple Gift Card.",
+		Text:    "\r\n-------- Original Message --------\r\nSubject: Nodus Test sent you an Apple\r\nGift Card.\r\nDate: 2026-01-01\r\n From: Example <gift@example.test>\r\nTo: first@example.test\r\n\r\n" + e.Card.PIN,
+	}
+	created, err := svc.Record(t.Context(), e)
+	require.NoError(t, err)
+	require.True(t, created)
+	before := *e.Preview
+	e.Preview = nil
+	created, err = svc.Record(t.Context(), e)
+	require.NoError(t, err)
+	require.False(t, created)
+
+	check := func() {
+		t.Helper()
+		for _, q := range []string{"nodus test", "first@example", "hook@example"} {
+			rows, total, err := svc.List(t.Context(), domain.Filter{Search: q, Page: 1, PageSize: 10})
+			require.NoError(t, err)
+			require.EqualValues(t, 1, total)
+			row := rows[0]
+			require.Equal(t, "Nodus Test", row.SenderName)
+			require.Empty(t, row.Sender)
+			require.Equal(t, "first@example.test", row.QuotedRecipient)
+			require.Equal(t, e.Mail.To, row.Recipient)
+			require.False(t, row.Verified)
+			require.Empty(t, row.PreviewEncrypted)
+			require.Empty(t, row.PINEncrypted)
+			require.Zero(t, row.StockID)
+		}
+	}
+	check()
+	var r domain.Record
+	require.NoError(t, db.First(&r).Error)
+	require.NoError(t, db.Model(&r).UpdateColumns(map[string]any{"sender_name": nil, "quoted_recipient": nil}).Error)
+	require.NoError(t, svc.BackfillDisplayFields(t.Context()))
+	require.NoError(t, svc.BackfillDisplayFields(t.Context()))
+	check()
+	d, err := svc.Detail(t.Context(), r.ID)
+	require.NoError(t, err)
+	require.Equal(t, &before, d.Preview)
+}

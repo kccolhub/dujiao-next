@@ -54,7 +54,11 @@ describe('Apple inventory', () => {
 it('loads the original PIN only on opening the record and isolates HTML', async () => {
   const root = document.createElement('div')
   document.body.appendChild(root)
-  api.getAppleGiftRecords.mockResolvedValue({ data: { data: [record] } })
+  api.getAppleGiftRecords.mockResolvedValue({ data: { data: [
+    { ...record, verified: false, sender_name: 'Nodus Test', quoted_recipient: 'original@example.test', mail_to: 'hook@example.test', recipient: 'hook@example.test' },
+    { ...record, id: 9, sender: 'gift@example.test', recipient: 'hook@example.test', verified: false },
+    { ...record, id: 10 },
+  ] } })
   api.getAppleBindings.mockResolvedValue({ data: { data: [] } })
   const pin = 'XTEST00000000001'
   api.getAppleGiftDetail.mockResolvedValue({ data: { data: {
@@ -64,12 +68,24 @@ it('loads the original PIN only on opening the record and isolates HTML', async 
   app.mount(root)
   try {
     await vi.waitFor(() => expect(root.textContent).toContain('待绑定'))
+    const rows = root.querySelectorAll('tbody tr')
+    expect(rows[0]?.textContent).toContain('Nodus Test非邮箱')
+    expect(rows[0]?.textContent).toContain('original@example.test来自转发正文')
+    expect(rows[0]?.textContent).not.toContain('hook@example.test')
+    expect(rows[1]?.textContent).toContain('gift@example.test')
+    expect(rows[1]?.textContent).toContain('仅邮件收件人')
+    expect(rows[1]?.textContent).not.toContain('非邮箱')
+    expect(rows[2]?.textContent).not.toContain('非邮箱')
     expect(api.getAppleGiftDetail).not.toHaveBeenCalled()
     expect(root.textContent).not.toContain(pin)
     const click = (name: string) => [...document.querySelectorAll('button')].find(el => el.textContent?.trim() === name)!.click()
     click('邮件详情')
     await vi.waitFor(() => expect(document.body.textContent).toContain(pin))
     expect(api.getAppleGiftDetail).toHaveBeenCalledWith(8)
+    const detail = document.querySelector('dl')?.textContent
+    for (const field of ['Nodus Test', '非邮箱', 'original@example.test', '来自转发正文', 'hook@example.test']) {
+      expect(detail).toContain(field)
+    }
     const frame = document.querySelector('iframe')!
     expect(frame.getAttribute('sandbox')).toBe('')
     expect(frame.getAttribute('srcdoc')).toContain('HTML preview')

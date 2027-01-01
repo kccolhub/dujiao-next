@@ -34,6 +34,8 @@ type Record struct {
 	SentAt           *time.Time `json:"sent_at"`
 	Kind             string     `gorm:"size:16;index;not null" json:"kind"`
 	OrderNumber      string     `gorm:"size:32;index" json:"order_number"`
+	SenderName       string     `json:"sender_name,omitempty"`
+	QuotedRecipient  string     `json:"quoted_recipient,omitempty"`
 	Sender           string     `json:"sender"`
 	Recipient        string     `json:"recipient"`
 	Amount           string     `gorm:"size:20;not null" json:"amount"`

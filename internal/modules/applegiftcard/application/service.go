@@ -121,6 +121,7 @@ func (s *Service) Record(ctx context.Context, event Event) (bool, error) {
 		if len(preview.Subject) > 2048 || len(preview.Text) > 64*1024 || len(preview.HTML) > 192*1024 {
 			return false, ErrInvalid
 		}
+		setDisplayFields(&r, preview)
 		payload, err := json.Marshal(preview)
 		if err != nil {
 			return false, err
