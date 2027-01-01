@@ -10,6 +10,7 @@ import (
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
+	"gorm.io/gorm/logger"
 )
 
 // Store 是卡密库存端口的 GORM 实现。
@@ -49,7 +50,8 @@ func (r *Store) CreateBatch(items []cardsecretdomain.Secret) (int, error) {
 	for i := range items {
 		items[i].ApplePINHash = cardsecretdomain.AppleFingerprint(items[i].Secret)
 	}
-	result := r.db.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "apple_pin_hash"}}, DoNothing: true}).CreateInBatches(&items, 200)
+	// Never expose a batch of PINs in a slow-query or database error log.
+	result := r.db.Session(&gorm.Session{Logger: logger.Discard}).Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "apple_pin_hash"}}, DoNothing: true}).CreateInBatches(&items, 200)
 	return int(result.RowsAffected), result.Error
 }
 

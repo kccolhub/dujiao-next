@@ -37,6 +37,7 @@ const isEditing = ref(false)
 const originalManualStockTotal = ref<number | null>(null)
 const paymentChannels = ref<AdminPaymentChannel[]>([])
 const editingIsMapped = ref(false)
+const defaultSkuId = ref(0)
 const initialCategoryID = ref<number | null>(null)
 const newTag = ref('')
 const currentLang = ref('zh-CN')
@@ -535,6 +536,7 @@ const isTextLikeField = (fieldType: string) => {
 }
 
 const resetForm = () => {
+  defaultSkuId.value = 0
   initialCategoryID.value = null
   originalManualStockTotal.value = null
   Object.assign(form, {
@@ -567,6 +569,8 @@ const resetForm = () => {
 }
 
 const populateForm = (product: AdminProduct) => {
+  const single = product.skus?.length === 1 ? product.skus[0] : undefined
+  defaultSkuId.value = single?.sku_code?.trim().toUpperCase() === 'DEFAULT' ? single.id : 0
   initialCategoryID.value = Number(product.category_id || 0) || null
   originalManualStockTotal.value = resolveManualStockMetrics(product).total
   let imagesList: string[] = []
@@ -1025,6 +1029,7 @@ watch(
             </div>
 
             <div v-if="!form.skus.length" class="rounded-lg border border-dashed border-border p-4 text-xs text-muted-foreground">
+              <span v-if="defaultSkuId" class="mr-2 font-mono font-medium text-foreground">DEFAULT · SKU ID #{{ defaultSkuId }}</span>
               {{ t('admin.products.form.skuEmpty') }}
             </div>
 

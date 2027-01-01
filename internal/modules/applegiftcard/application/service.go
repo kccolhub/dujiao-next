@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"regexp"
 	"strings"
 	"time"
@@ -113,7 +114,9 @@ func (s *Service) Record(ctx context.Context, event Event) (bool, error) {
 	created, err := s.store.Insert(ctx, &r)
 	// Keep mail even if inventory is unavailable. Unfinished records remain retryable.
 	if err == nil && created && s.inventory != nil && r.Verified {
-		_, _ = s.stock(ctx, r.ID, 0, 0, false)
+		if _, stockErr := s.stock(ctx, r.ID, 0, 0, false); stockErr != nil {
+			slog.Warn("Apple card stored but inventory pending", "record_id", r.ID)
+		}
 	}
 	return created, err
 }

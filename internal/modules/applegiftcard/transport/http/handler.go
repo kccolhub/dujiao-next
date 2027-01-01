@@ -122,13 +122,16 @@ func (h *Handler) Bindings(c *gin.Context) {
 
 func (h *Handler) Save(c *gin.Context) {
 	admin, ok := ginutil.GetAdminID(c)
+	if !ok {
+		return
+	}
 	var req struct {
 		Amount    string `json:"amount"`
 		ProductID uint   `json:"product_id"`
 		SKUID     uint   `json:"sku_id"`
 		Enabled   *bool  `json:"enabled"`
 	}
-	if !ok || c.ShouldBindJSON(&req) != nil || req.Enabled == nil {
+	if c.ShouldBindJSON(&req) != nil || req.Enabled == nil {
 		ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
 		return
 	}
@@ -141,12 +144,15 @@ func (h *Handler) Save(c *gin.Context) {
 }
 func (h *Handler) Stock(c *gin.Context) {
 	admin, ok := ginutil.GetAdminID(c)
+	if !ok {
+		return
+	}
 	id, err := ginutil.ParseParamUint(c, "id")
 	var req struct {
 		SKUID   uint `json:"sku_id"`
 		Approve bool `json:"approve"`
 	}
-	if !ok || err != nil || c.ShouldBindJSON(&req) != nil || req.SKUID == 0 {
+	if err != nil || c.ShouldBindJSON(&req) != nil || req.SKUID == 0 {
 		ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
 		return
 	}

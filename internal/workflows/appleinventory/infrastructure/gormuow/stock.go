@@ -70,7 +70,14 @@ func (s *Inventory) SaveBinding(ctx context.Context, b apple.Binding) (apple.Bin
 			return err
 		}
 		if !b.Enabled {
-			return tx.Model(&apple.Binding{}).Where("amount=? AND sku_id=? AND product_id=?", b.Amount, b.SKUID, b.ProductID).Updates(map[string]any{"enabled": false, "updated_by": b.UpdatedBy}).Error
+			result := tx.Model(&apple.Binding{}).Where("amount=? AND sku_id=? AND product_id=?", b.Amount, b.SKUID, b.ProductID).Updates(map[string]any{"enabled": false, "updated_by": b.UpdatedBy})
+			if result.Error != nil {
+				return result.Error
+			}
+			if result.RowsAffected != 1 {
+				return gorm.ErrRecordNotFound
+			}
+			return nil
 		}
 		return tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "amount"}}, UpdateAll: true}).Create(&b).Error
 	})
